@@ -31,7 +31,7 @@ This setup serves the React/Vite PWA and Spring Boot API from ONE Render Web Ser
 The source project in this archive is still configured for MySQL (`mysql-connector-j`, MySQL driver and dialect). A Neon PostgreSQL connection string CANNOT be used until the backend is migrated to PostgreSQL. For Neon, first replace the JDBC driver with PostgreSQL, set `org.postgresql.Driver`, use `org.hibernate.dialect.PostgreSQLDialect`, and check entity column types/schema migrations. Do not set a Neon URL in the current MySQL build.
 
 ## PWA and push notes
-- Serve the PWA from the Render HTTPS URL and install it in Android Chrome.
+- The PWA manifest, icons, install control, and service worker are included. Serve it from the Render HTTPS URL and install it in Android Chrome.
 - Set the VAPID public key in frontend build only if the frontend push subscribe code needs it. For this single-origin build, provide `VITE_VAPID_PUBLIC_KEY` as a Docker build arg only if configured in the Dockerfile; otherwise update the build stage with `ARG VITE_VAPID_PUBLIC_KEY` and `ENV VITE_VAPID_PUBLIC_KEY=$VITE_VAPID_PUBLIC_KEY`. Never expose the VAPID private key.
 - Render free instances may spin down while idle, delaying scheduled push jobs. Reliable scheduled notifications require an always-on service/worker.
 - Verify actual browser push subscription and delivery on Android after deploy.

@@ -62,3 +62,15 @@ Push notifications can arrive while the PWA is closed if the browser/OS permits 
 
 ## Single-domain Render deployment
 See `DEPLOY_SINGLE_DOMAIN_RENDER.md`. The root `Dockerfile` builds the frontend and backend into one Spring Boot service. Deploy the repository root as one Render Docker Web Service; the PWA is served at `/` and APIs at `/api/...` on the same HTTPS domain.
+
+
+## Install Pillu AI as a PWA
+The frontend includes a web app manifest, 192px/512px icons, and a service worker. In the single-domain Render Docker deployment, Spring Boot serves the built PWA and `/api` from the same HTTPS origin.
+
+1. Deploy the repository root with the root `Dockerfile` (not the backend-only Dockerfile).
+2. Open the Render HTTPS URL in Android Chrome.
+3. Tap **Install App** inside Pillu, or Chrome menu → **Install app**.
+4. Open Settings → Enable notifications. For background Web Push, configure matching VAPID public/private keys on frontend/backend and subscribe from Settings.
+5. On desktop Chrome/Edge, use the Install icon in the address bar or Pillu's **Install App** button.
+
+The offline shell can open the app interface without a network connection, but API-backed chat, calendar, reminders and account data still require internet. Scheduled notifications while the browser is closed require a reachable backend, working Web Push/VAPID setup, and a scheduler; an installed PWA alone does not guarantee background delivery. iOS installation is through Safari → Share → Add to Home Screen; iOS does not expose the Chromium install prompt.
