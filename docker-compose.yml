@@ -1,19 +1,20 @@
 services:
   db:
-    image: mysql:8.4
+    image: postgres:16
     container_name: pillu-ai-db
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: pillu_ai
-      MYSQL_ROOT_PASSWORD: pillu_dev
+      POSTGRES_DB: pillu_ai
+      POSTGRES_USER: pillu_app
+      POSTGRES_PASSWORD: change_me_local_only
     ports:
-      - "3306:3306"
+      - "5432:5432"
     volumes:
-      - pillu_mysql_data:/var/lib/mysql
+      - pillu_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -ppillu_dev --silent"]
+      test: ["CMD-SHELL", "pg_isready -U pillu_app -d pillu_ai"]
       interval: 5s
       timeout: 5s
       retries: 20
 volumes:
-  pillu_mysql_data:
+  pillu_postgres_data:

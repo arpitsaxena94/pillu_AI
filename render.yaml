@@ -13,8 +13,12 @@ services:
         sync: false
       - key: DB_PASSWORD
         sync: false
-      - key: AI_API_KEY
+      - key: GEMINI_API_KEY
         sync: false
+      - key: AI_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai
+      - key: AI_MODEL
+        value: gemini-2.5-flash
       - key: VAPID_PUBLIC_KEY
         sync: false
       - key: VAPID_PRIVATE_KEY
