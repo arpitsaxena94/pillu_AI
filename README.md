@@ -81,3 +81,7 @@ The offline shell can open the app interface without a network connection, but A
 - Updated the default Gemini model to `gemini-3.5-flash-lite`.
 
 Render environment note: if `AI_MODEL` is explicitly set in Render, update it there too; the environment variable overrides the application.properties default.
+
+
+### Background push provider registration fix
+The backend explicitly registers Bouncy Castle as the `BC` security provider before initializing the Web Push sender. This addresses `No such provider: BC`.

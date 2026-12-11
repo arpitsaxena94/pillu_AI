@@ -10,12 +10,21 @@ import nl.martijndwars.webpush.PushService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
+
+import java.security.Security;
 
 import java.time.*;
 import java.util.*;
 
 @Service
 public class WebPushService {
+    static {
+        // web-push 5.1.1 expects the Bouncy Castle provider to be registered as "BC".
+        if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == null) {
+            Security.addProvider(new BouncyCastleProvider());
+        }
+    }
     @Value("${app.push.public-key:}") private String publicKey;
     @Value("${app.push.private-key:}") private String privateKey;
     @Value("${app.push.subject:mailto:admin@example.com}") private String subject;
