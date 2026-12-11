@@ -13,7 +13,7 @@ React + Vite PWA, Java 17 / Spring Boot, MySQL 8, Gemini OpenAI-compatible API.
 ## Environment
 Frontend `.env`:
 - `VITE_API_BASE_URL=http://localhost:8080`
-- `VITE_VAPID_PUBLIC_KEY` matching the backend VAPID public key.
+- No frontend VAPID environment variable is needed; the frontend reads the safe public key from `/api/push/public-key`.
 
 Backend environment:
 - `AI_API_KEY`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`
@@ -25,7 +25,7 @@ Generate VAPID keys in a terminal:
 ```bash
 npx web-push generate-vapid-keys
 ```
-Copy the public key into `frontend/.env` as `VITE_VAPID_PUBLIC_KEY`, and set the same public key plus the private key in backend environment variables. Never commit the private key or put it in frontend files.
+Set the matching `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` in the backend environment. Never commit the private key. The public key is served to the PWA through `/api/push/public-key`.
 
 ## v3.0 features
 - Continuous speech-recognition loop with a Start/Stop control (browser support and microphone permission required). Chrome is recommended. This is browser speech recognition, not a full-duplex low-latency streaming audio model; the browser may pause/restart recognition and mobile OS power management can interrupt it.
@@ -45,14 +45,14 @@ Copy the public key into `frontend/.env` as `VITE_VAPID_PUBLIC_KEY`, and set the
 - `show my calendar`
 
 ## Android push setup
-1. Generate a VAPID key pair.
-2. Configure backend public/private key variables and frontend public key.
-3. Restart backend and rebuild/redeploy frontend.
-4. Serve both on HTTPS; install Pillu from Android Chrome.
-5. In Pillu Settings, allow notifications and tap **Enable background mobile push**.
-6. Create a reminder at a future time and test with the app closed.
+1. Generate a VAPID pair locally with `npx web-push generate-vapid-keys`.
+2. In Render Environment set matching `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, plus `VAPID_SUBJECT=mailto:your-real-email@example.com`. Keep the private key only in Render.
+3. Redeploy the root Docker service. The PWA fetches the public key from `/api/push/public-key`; no frontend VAPID environment variable is required.
+4. Open the Render HTTPS URL in Android Chrome, install Pillu, and allow notifications.
+5. In Pillu Settings tap **Enable background mobile push**, then **Test server background push**.
+6. Create a reminder a few minutes ahead, close the PWA, and wait for the server push.
 
-Push notifications can arrive while the PWA is closed if the browser/OS permits Web Push. Speech playback cannot be guaranteed while the app is closed; notifications are visual/audio alerts managed by Android/browser. A device may delay delivery due to battery optimization, connectivity or vendor policies.
+The backend sends due reminders every 30 seconds and daily greetings at 8 AM, 12 PM, 5 PM and 9 PM Asia/Kolkata. Push works while the PWA is closed when the browser/OS permits Web Push and the backend is awake. Android notification sound is controlled by the device; web speech playback is not guaranteed when the app is closed.
 
 ## Important notes
 - Calendar/reminder creation uses deterministic command patterns and exact `YYYY-MM-DD HH:mm` date/time. General conversational requests are still sent to Gemini; Gemini is not given unrestricted database tools.
@@ -70,7 +70,7 @@ The frontend includes a web app manifest, 192px/512px icons, and a service worke
 1. Deploy the repository root with the root `Dockerfile` (not the backend-only Dockerfile).
 2. Open the Render HTTPS URL in Android Chrome.
 3. Tap **Install App** inside Pillu, or Chrome menu → **Install app**.
-4. Open Settings → Enable notifications. For background Web Push, configure matching VAPID public/private keys on frontend/backend and subscribe from Settings.
+4. Open Settings → Enable notifications. For background Web Push, configure matching VAPID public/private keys in Render and subscribe from Settings.
 5. On desktop Chrome/Edge, use the Install icon in the address bar or Pillu's **Install App** button.
 
 The offline shell can open the app interface without a network connection, but API-backed chat, calendar, reminders and account data still require internet. Scheduled notifications while the browser is closed require a reachable backend, working Web Push/VAPID setup, and a scheduler; an installed PWA alone does not guarantee background delivery. iOS installation is through Safari → Share → Add to Home Screen; iOS does not expose the Chromium install prompt.

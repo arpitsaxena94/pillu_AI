@@ -13,7 +13,6 @@ import org.springframework.stereotype.Service;
 
 import java.time.*;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class WebPushService {
@@ -23,66 +22,83 @@ public class WebPushService {
     private final PushSubscriptionRepository subscriptions;
     private final ReminderRepository reminders;
     private final ObjectMapper mapper = new ObjectMapper();
-    private final Set<String> greetingSent = ConcurrentHashMap.newKeySet();
 
     public WebPushService(PushSubscriptionRepository subscriptions, ReminderRepository reminders) {
         this.subscriptions = subscriptions;
         this.reminders = reminders;
     }
 
-    private boolean configured() {
+    public boolean configured() {
         return publicKey != null && !publicKey.isBlank()
-            && privateKey != null && !privateKey.isBlank();
+            && privateKey != null && !privateKey.isBlank()
+            && subject != null && !subject.isBlank();
     }
 
-    public void sendToAll(String title, String body, String tag) {
-        if (!configured()) return;
+    public String publicKey() { return publicKey == null ? "" : publicKey; }
+
+    public Map<String, Object> status() {
+        return Map.of("configured", configured(), "subscriptions", subscriptions.count());
+    }
+
+    public Map<String, Object> sendToAll(String title, String body, String tag) {
+        int attempted = 0, delivered = 0, failed = 0, removed = 0;
+        if (!configured()) return Map.of("configured", false, "attempted", 0, "delivered", 0, "failed", 0);
         try {
             PushService push = new PushService(publicKey, privateKey, subject);
             String payload = mapper.writeValueAsString(Map.of(
                 "title", title, "body", body, "tag", tag, "url", "/"
             ));
             for (PushSubscription sub : subscriptions.findAll()) {
+                attempted++;
                 try {
                     push.send(new Notification(sub.getEndpoint(), sub.getP256dh(), sub.getAuth(), payload));
+                    delivered++;
                 } catch (Exception ex) {
-                    // One expired subscription must not prevent delivery to other devices.
-                    System.err.println("Pillu push delivery failed: " + ex.getMessage());
+                    failed++;
+                    String message = String.valueOf(ex.getMessage());
+                    if (message.contains("404") || message.contains("410")) {
+                        subscriptions.delete(sub);
+                        removed++;
+                    }
+                    System.err.println("Pillu push delivery failed: " + message);
                 }
             }
         } catch (Exception ex) {
             System.err.println("Pillu push sender unavailable: " + ex.getMessage());
+            failed++;
         }
+        return Map.of("configured", true, "attempted", attempted, "delivered", delivered, "failed", failed, "removed", removed);
     }
 
     @Scheduled(fixedDelay = 30000)
     public void deliverDueReminders() {
-        if (!configured()) return;
+        if (!configured() || subscriptions.count() == 0) return;
         List<Reminder> due = reminders.findByNotifiedFalseAndCompletedFalseAndRemindAtLessThanEqual(Instant.now());
         for (Reminder reminder : due) {
-            sendToAll("Pillu AI reminder 🐾", reminder.getTitle(), "reminder-" + reminder.getId());
-            reminder.setNotified(true);
+            Map<String, Object> result = sendToAll("Pillu AI reminder 🐾", reminder.getTitle(), "reminder-" + reminder.getId());
+            if (Boolean.TRUE.equals(result.get("configured")) && ((Number) result.get("delivered")).intValue() > 0) {
+                reminder.setNotified(true);
+                reminders.save(reminder);
+            }
         }
-        if (!due.isEmpty()) reminders.saveAll(due);
     }
 
-    @Scheduled(cron = "0 * * * * *", zone = "${app.push.time-zone:Asia/Kolkata}")
+    @Scheduled(cron = "0 0 8,12,17,21 * * *", zone = "${app.push.time-zone:Asia/Kolkata}")
     public void sendDailyGreetings() {
-        if (!configured()) return;
+        if (!configured() || subscriptions.count() == 0) return;
         ZonedDateTime now = ZonedDateTime.now(ZoneId.of("Asia/Kolkata"));
         int hour = now.getHour();
-        String key;
-        String greeting;
-        if (hour == 8) { key = "morning"; greeting = "Good Morning! Uth jao, aaj ka din productive banate hain. ☀️"; }
-        else if (hour == 12) { key = "afternoon"; greeting = "Good Afternoon! Thoda break lo aur apna din enjoy karo. 🌸"; }
-        else if (hour == 17) { key = "evening"; greeting = "Good Evening! Aaj ka din kaisa raha? 🐾"; }
-        else if (hour == 21) { key = "night"; greeting = "Good Night! Aaj ke liye itna kaafi hai. Sweet dreams. 🌙"; }
-        else return;
+        String greeting = switch (hour) {
+            case 8 -> "Good Morning! Uth jao, aaj ka din productive banate hain. ☀️";
+            case 12 -> "Good Afternoon! Thoda break lo aur apna din enjoy karo. 🌸";
+            case 17 -> "Good Evening! Aaj ka din kaisa raha? 🐾";
+            case 21 -> "Good Night! Aaj ke liye itna kaafi hai. Sweet dreams. 🌙";
+            default -> null;
+        };
+        if (greeting != null) sendToAll("Pillu AI 🐾", greeting, "greeting-" + now.toLocalDate() + "-" + hour);
+    }
 
-        String dayKey = now.toLocalDate() + "-" + key;
-        if (now.getMinute() != 0 || !greetingSent.add(dayKey)) return;
-        sendToAll("Pillu AI 🐾", greeting, "greeting-" + dayKey);
-        // Keep this process-local de-duplication set small.
-        greetingSent.removeIf(old -> !old.startsWith(now.toLocalDate().toString()));
+    public Map<String, Object> sendTest() {
+        return sendToAll("Pillu AI test notification 🐾", "Arpit, background push notification successfully reach hui!", "pillu-test-" + System.currentTimeMillis());
     }
 }

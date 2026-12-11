@@ -2,6 +2,7 @@ package com.pillu.controller;
 import com.pillu.model.*;
 import com.pillu.repo.*;
 import com.pillu.service.AiService;
+import com.pillu.service.WebPushService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -11,8 +12,8 @@ import java.util.*;
 @RestController @RequestMapping("/api")
 public class ApiController {
  private final ReminderRepository reminders; private final TaskRepository tasks;
- private final ChatRepository chats; private final CalendarEventRepository events; private final AiMemoryRepository memories; private final PushSubscriptionRepository pushSubscriptions; private final AiService ai;
- public ApiController(ReminderRepository r,TaskRepository t,ChatRepository c,CalendarEventRepository e,AiMemoryRepository m,PushSubscriptionRepository ps,AiService a){reminders=r;tasks=t;chats=c;events=e;memories=m;pushSubscriptions=ps;ai=a;}
+ private final ChatRepository chats; private final CalendarEventRepository events; private final AiMemoryRepository memories; private final PushSubscriptionRepository pushSubscriptions; private final AiService ai; private final WebPushService webPush;
+ public ApiController(ReminderRepository r,TaskRepository t,ChatRepository c,CalendarEventRepository e,AiMemoryRepository m,PushSubscriptionRepository ps,AiService a,WebPushService wp){reminders=r;tasks=t;chats=c;events=e;memories=m;pushSubscriptions=ps;ai=a;webPush=wp;}
  @GetMapping("/health") public Map<String,String> health(){return Map.of("status","ok","app","Pillu AI");}
  @GetMapping("/reminders") public List<Reminder> reminders(){return reminders.findAllByOrderByRemindAtAsc();}
  @PostMapping("/reminders") @ResponseStatus(HttpStatus.CREATED) public Reminder addReminder(@RequestBody Map<String,String>b){
@@ -20,10 +21,6 @@ public class ApiController {
   Reminder r=new Reminder();r.setTitle(title);r.setRemindAt(Instant.parse(b.get("remindAt")));return reminders.save(r);
  }
  @DeleteMapping("/reminders/{id}") public void deleteReminder(@PathVariable Long id){reminders.deleteById(id);}
- @GetMapping("/reminders/due") public List<Reminder> dueReminders(){
-  List<Reminder> due=reminders.findByNotifiedFalseAndCompletedFalseAndRemindAtLessThanEqual(Instant.now());
-  due.forEach(r->r.setNotified(true)); return reminders.saveAll(due);
- }
  @GetMapping("/tasks") public List<Task> tasks(){return tasks.findAllByOrderByDueDateAsc();}
  @PostMapping("/tasks") @ResponseStatus(HttpStatus.CREATED) public Task addTask(@RequestBody Map<String,String>b){
   String title=b.getOrDefault("title","").trim();if(title.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Title required");
@@ -46,6 +43,9 @@ public class ApiController {
  }
  @DeleteMapping("/memories/{id}") public void deleteMemory(@PathVariable Long id){memories.deleteById(id);}
 
+ @GetMapping("/push/status") public Map<String,Object> pushStatus(){return webPush.status();}
+ @GetMapping("/push/public-key") public Map<String,String> pushPublicKey(){return Map.of("publicKey",webPush.publicKey());}
+ @PostMapping("/push/test") public Map<String,Object> testPush(){return webPush.sendTest();}
  @PostMapping("/push/subscribe") @ResponseStatus(HttpStatus.CREATED) public Map<String,String> subscribePush(@RequestBody Map<String,Object> b){
   Map<String,Object> keys=(Map<String,Object>)b.getOrDefault("keys",Map.of());
   String endpoint=Objects.toString(b.get("endpoint"),"");

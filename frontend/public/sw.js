@@ -1,4 +1,4 @@
-const VERSION = 'pillu-shell-v1';
+const VERSION = 'pillu-shell-v2';
 const SHELL = [ '/', '/index.html', '/manifest.webmanifest', '/pillu-icon.svg', '/pillu-192.png', '/pillu-512.png', '/pillu-avatar.png' ];
 
 self.addEventListener('install', event => {

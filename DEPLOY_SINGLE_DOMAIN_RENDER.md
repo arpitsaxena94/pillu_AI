@@ -24,6 +24,7 @@ This setup serves the React/Vite PWA and Spring Boot API from ONE Render Web Ser
    - `VAPID_PUBLIC_KEY`
    - `VAPID_PRIVATE_KEY`
    - `VAPID_SUBJECT=mailto:your-real-email@example.com`
+   - Generate matching keys locally with `npx web-push generate-vapid-keys`. Keep `VAPID_PRIVATE_KEY` only in Render. The frontend fetches the public key from `/api/push/public-key`; no frontend build variable is required.
    - `PILLU_TIME_ZONE=Asia/Kolkata`
 6. Deploy. Open the same Render URL; `/` is the PWA and `/api/health` is backend health.
 
@@ -32,6 +33,6 @@ The source project in this archive is still configured for MySQL (`mysql-connect
 
 ## PWA and push notes
 - The PWA manifest, icons, install control, and service worker are included. Serve it from the Render HTTPS URL and install it in Android Chrome.
-- Set the VAPID public key in frontend build only if the frontend push subscribe code needs it. For this single-origin build, provide `VITE_VAPID_PUBLIC_KEY` as a Docker build arg only if configured in the Dockerfile; otherwise update the build stage with `ARG VITE_VAPID_PUBLIC_KEY` and `ENV VITE_VAPID_PUBLIC_KEY=$VITE_VAPID_PUBLIC_KEY`. Never expose the VAPID private key.
+- The frontend retrieves the VAPID public key from `/api/push/public-key`. Only the backend needs `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` runtime environment variables. Never expose the private key.
 - Render free instances may spin down while idle, delaying scheduled push jobs. Reliable scheduled notifications require an always-on service/worker.
-- Verify actual browser push subscription and delivery on Android after deploy.
+- After deploy, install Pillu on Android Chrome → Settings → Enable background mobile push → Test server background push. Then create a reminder a few minutes ahead and close the PWA. Verify actual delivery on the device.
