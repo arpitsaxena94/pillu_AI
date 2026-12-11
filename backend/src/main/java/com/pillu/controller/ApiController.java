@@ -1,0 +1,62 @@
+package com.pillu.controller;
+import com.pillu.model.*;
+import com.pillu.repo.*;
+import com.pillu.service.AiService;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import java.time.Instant;
+import java.util.*;
+
+@RestController @RequestMapping("/api")
+public class ApiController {
+ private final ReminderRepository reminders; private final TaskRepository tasks;
+ private final ChatRepository chats; private final CalendarEventRepository events; private final AiMemoryRepository memories; private final PushSubscriptionRepository pushSubscriptions; private final AiService ai;
+ public ApiController(ReminderRepository r,TaskRepository t,ChatRepository c,CalendarEventRepository e,AiMemoryRepository m,PushSubscriptionRepository ps,AiService a){reminders=r;tasks=t;chats=c;events=e;memories=m;pushSubscriptions=ps;ai=a;}
+ @GetMapping("/health") public Map<String,String> health(){return Map.of("status","ok","app","Pillu AI");}
+ @GetMapping("/reminders") public List<Reminder> reminders(){return reminders.findAllByOrderByRemindAtAsc();}
+ @PostMapping("/reminders") @ResponseStatus(HttpStatus.CREATED) public Reminder addReminder(@RequestBody Map<String,String>b){
+  String title=b.getOrDefault("title","").trim(); if(title.isEmpty()||b.get("remindAt")==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Title and remindAt required");
+  Reminder r=new Reminder();r.setTitle(title);r.setRemindAt(Instant.parse(b.get("remindAt")));return reminders.save(r);
+ }
+ @DeleteMapping("/reminders/{id}") public void deleteReminder(@PathVariable Long id){reminders.deleteById(id);}
+ @GetMapping("/reminders/due") public List<Reminder> dueReminders(){
+  List<Reminder> due=reminders.findByNotifiedFalseAndCompletedFalseAndRemindAtLessThanEqual(Instant.now());
+  due.forEach(r->r.setNotified(true)); return reminders.saveAll(due);
+ }
+ @GetMapping("/tasks") public List<Task> tasks(){return tasks.findAllByOrderByDueDateAsc();}
+ @PostMapping("/tasks") @ResponseStatus(HttpStatus.CREATED) public Task addTask(@RequestBody Map<String,String>b){
+  String title=b.getOrDefault("title","").trim();if(title.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Title required");
+  Task t=new Task();t.setTitle(title);if(b.get("dueDate")!=null&&!b.get("dueDate").isBlank())t.setDueDate(java.time.LocalDate.parse(b.get("dueDate")));return tasks.save(t);
+ }
+ @PatchMapping("/tasks/{id}/toggle") public Task toggleTask(@PathVariable Long id){Task t=tasks.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));t.setCompleted(!t.isCompleted());return tasks.save(t);}
+ @DeleteMapping("/tasks/{id}") public void deleteTask(@PathVariable Long id){tasks.deleteById(id);}
+ @GetMapping("/events") public List<CalendarEvent> events(){return events.findAllByOrderByStartsAtAsc();}
+ @PostMapping("/events") @ResponseStatus(HttpStatus.CREATED) public CalendarEvent addEvent(@RequestBody Map<String,String>b){
+  String title=b.getOrDefault("title","").trim();if(title.isEmpty()||b.get("startsAt")==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Title and startsAt required");
+  CalendarEvent e=new CalendarEvent();e.setTitle(title);e.setCategory(b.getOrDefault("category","Personal"));e.setStartsAt(Instant.parse(b.get("startsAt")));e.setNotes(b.getOrDefault("notes",""));return events.save(e);
+ }
+ @DeleteMapping("/events/{id}") public void deleteEvent(@PathVariable Long id){events.deleteById(id);}
+
+ @GetMapping("/memories") public List<AiMemory> memories(){return memories.findTop30ByOrderByCreatedAtDesc();}
+ @PostMapping("/memories") @ResponseStatus(HttpStatus.CREATED) public AiMemory addMemory(@RequestBody Map<String,String>b){
+  String content=b.getOrDefault("content","").trim();if(content.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Memory content required");
+  if(content.length()>2000)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Memory too long");
+  AiMemory m=new AiMemory();m.setContent(content);m.setCategory(b.getOrDefault("category","Personal"));return memories.save(m);
+ }
+ @DeleteMapping("/memories/{id}") public void deleteMemory(@PathVariable Long id){memories.deleteById(id);}
+
+ @PostMapping("/push/subscribe") @ResponseStatus(HttpStatus.CREATED) public Map<String,String> subscribePush(@RequestBody Map<String,Object> b){
+  Map<String,Object> keys=(Map<String,Object>)b.getOrDefault("keys",Map.of());
+  String endpoint=Objects.toString(b.get("endpoint"),"");
+  if(endpoint.isBlank())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Push endpoint required");
+  PushSubscription s=pushSubscriptions.findByEndpoint(endpoint).orElseGet(PushSubscription::new);
+  s.setEndpoint(endpoint);s.setP256dh(Objects.toString(keys.get("p256dh"),""));s.setAuth(Objects.toString(keys.get("auth"),""));
+  pushSubscriptions.save(s);return Map.of("status","subscribed");
+ }
+ @GetMapping("/chat/history") public List<ChatMessage> history(){return chats.findTop50ByOrderByCreatedAtAsc();}
+ @PostMapping("/chat") public Map<String,String> chat(@RequestBody Map<String,String>b){
+  String text=b.getOrDefault("message","").trim();if(text.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Message required");
+  chats.save(new ChatMessage("user",text));String answer=ai.reply(text);chats.save(new ChatMessage("assistant",answer));return Map.of("reply",answer);
+ }
+}

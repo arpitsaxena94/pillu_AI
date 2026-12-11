@@ -1,0 +1,19 @@
+services:
+  db:
+    image: mysql:8.4
+    container_name: pillu-ai-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: pillu_ai
+      MYSQL_ROOT_PASSWORD: pillu_dev
+    ports:
+      - "3306:3306"
+    volumes:
+      - pillu_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -ppillu_dev --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+volumes:
+  pillu_mysql_data:

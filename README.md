@@ -1,0 +1,64 @@
+# Pillu AI v3.0 — Voice Companion
+
+## Stack
+React + Vite PWA, Java 17 / Spring Boot, MySQL 8, Gemini OpenAI-compatible API.
+
+## Setup
+1. Start MySQL: `docker compose up -d db`
+2. Create/configure Gemini API key using `AI_API_KEY`.
+3. Backend: `cd backend` then `mvn clean spring-boot:run`
+4. Frontend: `cd frontend`, `npm install`, `npm run dev`
+5. Open the Vite URL. For Android background push, deploy the frontend and backend on HTTPS and install the PWA from Android Chrome.
+
+## Environment
+Frontend `.env`:
+- `VITE_API_BASE_URL=http://localhost:8080`
+- `VITE_VAPID_PUBLIC_KEY` matching the backend VAPID public key.
+
+Backend environment:
+- `AI_API_KEY`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`
+- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (matching pair)
+- `VAPID_SUBJECT` (a real mailto: or https: contact)
+- `PILLU_TIME_ZONE=Asia/Kolkata`
+
+Generate VAPID keys in a terminal:
+```bash
+npx web-push generate-vapid-keys
+```
+Copy the public key into `frontend/.env` as `VITE_VAPID_PUBLIC_KEY`, and set the same public key plus the private key in backend environment variables. Never commit the private key or put it in frontend files.
+
+## v3.0 features
+- Continuous speech-recognition loop with a Start/Stop control (browser support and microphone permission required). Chrome is recommended. This is browser speech recognition, not a full-duplex low-latency streaming audio model; the browser may pause/restart recognition and mobile OS power management can interrupt it.
+- Hindi-first speech input and Hindi speech synthesis (available voices depend on the device).
+- Deterministic voice/text commands to save memories, tasks, reminders and calendar events using exact date/time formats; list upcoming reminders and events.
+- Existing Gemini chat and long-term MySQL memory context.
+- Time-based greeting notifications sent by backend at 8 AM, 12 PM, 5 PM and 9 PM Asia/Kolkata, when VAPID is configured.
+- Background Web Push sender for due reminders and scheduled greetings, using saved Android/Chrome subscriptions.
+- Neko avatar expression states (listening, thinking, speaking, happy) with CSS animation overlays. These animate the existing avatar art; they are not separate facial artwork.
+
+## Voice commands
+- `remember I prefer Hindi`
+- `add task Finish assignment`
+- `remind me to Call home at 2026-12-11 18:30`
+- `add event Team meeting at 2026-12-12 11:00`
+- `show my reminders`
+- `show my calendar`
+
+## Android push setup
+1. Generate a VAPID key pair.
+2. Configure backend public/private key variables and frontend public key.
+3. Restart backend and rebuild/redeploy frontend.
+4. Serve both on HTTPS; install Pillu from Android Chrome.
+5. In Pillu Settings, allow notifications and tap **Enable background mobile push**.
+6. Create a reminder at a future time and test with the app closed.
+
+Push notifications can arrive while the PWA is closed if the browser/OS permits Web Push. Speech playback cannot be guaranteed while the app is closed; notifications are visual/audio alerts managed by Android/browser. A device may delay delivery due to battery optimization, connectivity or vendor policies.
+
+## Important notes
+- Calendar/reminder creation uses deterministic command patterns and exact `YYYY-MM-DD HH:mm` date/time. General conversational requests are still sent to Gemini; Gemini is not given unrestricted database tools.
+- The browser speech API is not supported uniformly across browsers and is not guaranteed to remain active indefinitely in the background.
+- Verify build and deployment in your environment. This archive is source code; no build/test was run in this environment.
+
+
+## Single-domain Render deployment
+See `DEPLOY_SINGLE_DOMAIN_RENDER.md`. The root `Dockerfile` builds the frontend and backend into one Spring Boot service. Deploy the repository root as one Render Docker Web Service; the PWA is served at `/` and APIs at `/api/...` on the same HTTPS domain.
