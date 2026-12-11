@@ -74,3 +74,10 @@ The frontend includes a web app manifest, 192px/512px icons, and a service worke
 5. On desktop Chrome/Edge, use the Install icon in the address bar or Pillu's **Install App** button.
 
 The offline shell can open the app interface without a network connection, but API-backed chat, calendar, reminders and account data still require internet. Scheduled notifications while the browser is closed require a reachable backend, working Web Push/VAPID setup, and a scheduler; an installed PWA alone does not guarantee background delivery. iOS installation is through Safari → Share → Add to Home Screen; iOS does not expose the Chromium install prompt.
+
+
+## Fixes in this update
+- Added Bouncy Castle `bcprov-jdk18on` so the Web Push library can load `ECParameterSpec`.
+- Updated the default Gemini model to `gemini-3.5-flash-lite`.
+
+Render environment note: if `AI_MODEL` is explicitly set in Render, update it there too; the environment variable overrides the application.properties default.
