@@ -82,11 +82,17 @@ public class WebPushService {
     @Scheduled(fixedDelay = 30000)
     public void deliverDueReminders() {
         if (!configured() || subscriptions.count() == 0) return;
-        List<Reminder> due = reminders.findByNotifiedFalseAndCompletedFalseAndRemindAtLessThanEqual(Instant.now());
+        List<Reminder> due = reminders.findByEnabledTrueAndNotifiedFalseAndCompletedFalseAndRemindAtLessThanEqual(Instant.now());
         for (Reminder reminder : due) {
             Map<String, Object> result = sendToAll("Pillu AI reminder 🐾", reminder.getTitle(), "reminder-" + reminder.getId());
             if (Boolean.TRUE.equals(result.get("configured")) && ((Number) result.get("delivered")).intValue() > 0) {
-                reminder.setNotified(true);
+                String repeat = reminder.getRepeatType() == null ? "NONE" : reminder.getRepeatType().toUpperCase(Locale.ROOT);
+                if ("DAILY".equals(repeat) || "WEEKLY".equals(repeat)) {
+                    reminder.setRemindAt(reminder.getRemindAt().plus("DAILY".equals(repeat) ? Duration.ofDays(1) : Duration.ofDays(7)));
+                    reminder.setNotified(false);
+                } else {
+                    reminder.setNotified(true);
+                }
                 reminders.save(reminder);
             }
         }
