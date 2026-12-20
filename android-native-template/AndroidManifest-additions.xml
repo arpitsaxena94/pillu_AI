@@ -1,17 +1,9 @@
-<!-- Merge these declarations into android/app/src/main/AndroidManifest.xml -->
-<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-
-<!-- Inside <application> -->
-<receiver
-    android:name="com.pillu.ai.ReminderReceiver"
-    android:enabled="true"
-    android:exported="false" />
-<service
-    android:name="com.pillu.ai.ReminderVoiceService"
-    android:enabled="true"
-    android:exported="false"
-    android:foregroundServiceType="mediaPlayback" />
+<!-- Merge permissions at manifest root and receiver/service inside application. -->
+<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+<!-- inside application -->
+<receiver android:name="com.pillu.ai.ReminderReceiver" android:enabled="true" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>
+<service android:name="com.pillu.ai.ReminderVoiceService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
