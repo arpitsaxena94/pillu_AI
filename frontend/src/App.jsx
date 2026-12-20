@@ -70,6 +70,10 @@ export default function App(){
  function listen(){startContinuous();}
 
  async function enableNotifications(){
+  if(Capacitor.isNativePlatform()){
+   try{const permission=await NativePillu.requestNotificationPermission();const exact=await NativePillu.requestExactAlarmPermission();N(exact.granted?'Android notifications aur exact alarms ready hain.':permission.granted?'Notification allowed. Exact alarm permission settings mein enable karke Pillu par wapas aayein.':'Android notification permission allow karein.');return;}
+   catch(e){N('Android permission request failed: '+e.message);return;}
+  }
   if(!('Notification'in window)){N('Is browser mein notifications supported nahi hain. Chrome installable PWA try karein.');return;}
   const permission=await Notification.requestPermission();NP(permission);
   if(permission==='granted'){
