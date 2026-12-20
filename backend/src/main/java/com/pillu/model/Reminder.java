@@ -10,7 +10,7 @@ public class Reminder {
  private Instant remindAt;
  private boolean completed = false;
  private boolean notified = false;
- private boolean enabled = true;
+ @Column(nullable=false, columnDefinition="boolean default true") private boolean enabled = true;
  private String repeatType = "NONE";
  @Column(length=1000) private String voiceMessage = "";
  public Long getId(){return id;} public String getTitle(){return title;}
