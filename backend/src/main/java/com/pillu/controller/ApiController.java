@@ -18,8 +18,18 @@ public class ApiController {
  @GetMapping("/reminders") public List<Reminder> reminders(){return reminders.findAllByOrderByRemindAtAsc();}
  @PostMapping("/reminders") @ResponseStatus(HttpStatus.CREATED) public Reminder addReminder(@RequestBody Map<String,String>b){
   String title=b.getOrDefault("title","").trim(); if(title.isEmpty()||b.get("remindAt")==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Title and remindAt required");
-  Reminder r=new Reminder();r.setTitle(title);r.setRemindAt(Instant.parse(b.get("remindAt")));return reminders.save(r);
+  Reminder r=new Reminder();r.setTitle(title);r.setRemindAt(Instant.parse(b.get("remindAt")));r.setRepeatType(b.getOrDefault("repeatType","NONE"));r.setVoiceMessage(b.getOrDefault("voiceMessage",""));return reminders.save(r);
  }
+ @PutMapping("/reminders/{id}") public Reminder updateReminder(@PathVariable Long id,@RequestBody Map<String,String>b){
+  Reminder r=reminders.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Reminder not found"));
+  if(b.containsKey("title")){String title=b.get("title").trim();if(title.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Title required");r.setTitle(title);}
+  if(b.containsKey("remindAt"))r.setRemindAt(Instant.parse(b.get("remindAt")));
+  if(b.containsKey("repeatType"))r.setRepeatType(b.get("repeatType"));
+  if(b.containsKey("voiceMessage"))r.setVoiceMessage(b.get("voiceMessage"));
+  if(b.containsKey("enabled"))r.setEnabled(Boolean.parseBoolean(b.get("enabled")));
+  r.setCompleted(false);r.setNotified(false);return reminders.save(r);
+ }
+ @PatchMapping("/reminders/{id}/complete") public Reminder completeReminder(@PathVariable Long id){Reminder r=reminders.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));r.setCompleted(!r.isCompleted());return reminders.save(r);}
  @DeleteMapping("/reminders/{id}") public void deleteReminder(@PathVariable Long id){reminders.deleteById(id);}
  @GetMapping("/tasks") public List<Task> tasks(){return tasks.findAllByOrderByDueDateAsc();}
  @PostMapping("/tasks") @ResponseStatus(HttpStatus.CREATED) public Task addTask(@RequestBody Map<String,String>b){
