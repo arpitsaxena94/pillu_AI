@@ -10,9 +10,15 @@ public class Reminder {
  private Instant remindAt;
  private boolean completed = false;
  private boolean notified = false;
+ private boolean enabled = true;
+ private String repeatType = "NONE";
+ @Column(length=1000) private String voiceMessage = "";
  public Long getId(){return id;} public String getTitle(){return title;}
  public void setTitle(String v){title=v;} public Instant getRemindAt(){return remindAt;}
  public void setRemindAt(Instant v){remindAt=v;} public boolean isCompleted(){return completed;}
  public void setCompleted(boolean v){completed=v;} public boolean isNotified(){return notified;}
  public void setNotified(boolean v){notified=v;}
+ public boolean isEnabled(){return enabled;} public void setEnabled(boolean v){enabled=v;}
+ public String getRepeatType(){return repeatType;} public void setRepeatType(String v){repeatType=v==null?"NONE":v;}
+ public String getVoiceMessage(){return voiceMessage;} public void setVoiceMessage(String v){voiceMessage=v;}
 }
