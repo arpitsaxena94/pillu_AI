@@ -23,11 +23,17 @@ public class ApiController {
  @PutMapping("/reminders/{id}") public Reminder updateReminder(@PathVariable Long id,@RequestBody Map<String,String>b){
   Reminder r=reminders.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Reminder not found"));
   if(b.containsKey("title")){String title=b.get("title").trim();if(title.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Title required");r.setTitle(title);}
+  boolean scheduleChanged=b.containsKey("remindAt")||b.containsKey("repeatType");
   if(b.containsKey("remindAt"))r.setRemindAt(Instant.parse(b.get("remindAt")));
   if(b.containsKey("repeatType"))r.setRepeatType(b.get("repeatType"));
   if(b.containsKey("voiceMessage"))r.setVoiceMessage(b.get("voiceMessage"));
-  if(b.containsKey("enabled"))r.setEnabled(Boolean.parseBoolean(b.get("enabled")));
-  r.setCompleted(false);r.setNotified(false);return reminders.save(r);
+  if(b.containsKey("enabled")){
+   boolean enabled=Boolean.parseBoolean(b.get("enabled"));
+   r.setEnabled(enabled);
+   if(enabled)r.setNotified(false);
+  }
+  if(scheduleChanged){r.setCompleted(false);r.setNotified(false);}
+  return reminders.save(r);
  }
  @PatchMapping("/reminders/{id}/complete") public Reminder completeReminder(@PathVariable Long id){Reminder r=reminders.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));r.setCompleted(!r.isCompleted());return reminders.save(r);}
  @DeleteMapping("/reminders/{id}") public void deleteReminder(@PathVariable Long id){reminders.deleteById(id);}
