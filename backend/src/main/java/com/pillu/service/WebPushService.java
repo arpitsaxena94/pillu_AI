@@ -88,7 +88,11 @@ public class WebPushService {
             if (Boolean.TRUE.equals(result.get("configured")) && ((Number) result.get("delivered")).intValue() > 0) {
                 String repeat = reminder.getRepeatType() == null ? "NONE" : reminder.getRepeatType().toUpperCase(Locale.ROOT);
                 if ("DAILY".equals(repeat) || "WEEKLY".equals(repeat)) {
-                    reminder.setRemindAt(reminder.getRemindAt().plus("DAILY".equals(repeat) ? Duration.ofDays(1) : Duration.ofDays(7)));
+                    Duration interval = "DAILY".equals(repeat) ? Duration.ofDays(1) : Duration.ofDays(7);
+                    Instant next = reminder.getRemindAt().plus(interval);
+                    Instant now = Instant.now();
+                    while (!next.isAfter(now)) next = next.plus(interval);
+                    reminder.setRemindAt(next);
                     reminder.setNotified(false);
                 } else {
                     reminder.setNotified(true);
