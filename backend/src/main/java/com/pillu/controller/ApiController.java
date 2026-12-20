@@ -35,7 +35,7 @@ public class ApiController {
   if(scheduleChanged){r.setCompleted(false);r.setNotified(false);}
   return reminders.save(r);
  }
- @PatchMapping("/reminders/{id}/complete") public Reminder completeReminder(@PathVariable Long id){Reminder r=reminders.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));r.setCompleted(!r.isCompleted());return reminders.save(r);}
+ @PatchMapping("/reminders/{id}/complete") public Reminder completeReminder(@PathVariable Long id){Reminder r=reminders.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));r.setCompleted(!r.isCompleted());if(!r.isCompleted())r.setNotified(false);return reminders.save(r);}
  @DeleteMapping("/reminders/{id}") public void deleteReminder(@PathVariable Long id){reminders.deleteById(id);}
  @GetMapping("/tasks") public List<Task> tasks(){return tasks.findAllByOrderByDueDateAsc();}
  @PostMapping("/tasks") @ResponseStatus(HttpStatus.CREATED) public Task addTask(@RequestBody Map<String,String>b){
