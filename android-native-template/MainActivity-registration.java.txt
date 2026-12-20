@@ -1,0 +1,9 @@
+Add these imports and register the plugin in MainActivity.java:
+
+import com.pillu.ai.PilluReminderPlugin;
+
+@Override
+public void onCreate(Bundle savedInstanceState) {
+    registerPlugin(PilluReminderPlugin.class);
+    super.onCreate(savedInstanceState);
+}

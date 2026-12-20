@@ -85,3 +85,7 @@ Render environment note: if `AI_MODEL` is explicitly set in Render, update it th
 
 ### Background push provider registration fix
 The backend explicitly registers Bouncy Castle as the `BC` security provider before initializing the Web Push sender. This addresses `No such provider: BC`.
+
+
+## Android APK with native voice reminders
+See `ANDROID_APK_REDBMI_NOTE10.md`. This adds a Capacitor Android wrapper and local Android alarm/TTS path. The existing PWA Web Push remains supported separately.

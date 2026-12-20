@@ -1,4 +1,11 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
+import { registerPlugin, Capacitor } from '@capacitor/core';
+const NativePillu = registerPlugin('PilluReminder');
+async function scheduleNativeReminder(title, remindAt) {
+  if (!Capacitor.isNativePlatform()) return;
+  try { await NativePillu.schedule({ title, at: new Date(remindAt).getTime() }); }
+  catch (e) { console.warn('Native reminder scheduling failed:', e); }
+}
 import {Home,CalendarDays,MessageCircle,Bell,CheckSquare,Mic,Send,Plus,Trash2,Volume2,Sun,Moon,Settings,StickyNote,PawPrint,Brain} from 'lucide-react';
 import './style.css';
 const API=import.meta.env.VITE_API_BASE_URL||'';
@@ -42,7 +49,7 @@ export default function App(){
     let reply='';
     if(remember){await api('/api/memories',{method:'POST',body:JSON.stringify({content:remember[1],category:'Personal'})});reply='Bilkul! Maine ye baat apni memory mein save kar li. 🧠';}
     if(task){await api('/api/tasks',{method:'POST',body:JSON.stringify({title:task[1]})});reply='Task add kar diya! ✅';}
-    if(reminder){const date=new Date(reminder[2].replace(' ','T'));await api('/api/reminders',{method:'POST',body:JSON.stringify({title:reminder[1],remindAt:date.toISOString()})});reply='Reminder save kar diya! 🔔';}
+    if(reminder){const date=new Date(reminder[2].replace(' ','T'));await api('/api/reminders',{method:'POST',body:JSON.stringify({title:reminder[1],remindAt:date.toISOString()})});await scheduleNativeReminder(reminder[1],date.toISOString());reply='Reminder save kar diya! 🔔';}
     if(event){const date=new Date(event[2].replace(' ','T'));await api('/api/events',{method:'POST',body:JSON.stringify({title:event[1],startsAt:date.toISOString(),category:'Personal'})});reply='Calendar event save kar diya! 📅';}
     M(x=>[...x,{role:'assistant',content:reply}]);EX('happy');if(voiceOn)say(reply);await load();
    }catch{M(x=>[...x,{role:'assistant',content:'Action save nahi ho paya. Date/time aur backend check karo.'}]);}
@@ -102,7 +109,7 @@ export default function App(){
  async function addMemory(e){e.preventDefault();if(!memoryText.trim())return;await api('/api/memories',{method:'POST',body:JSON.stringify({content:memoryText,category:'Personal'})});MT('');await load();N('Memory saved! Pillu ise future chats mein use karegi.');}
  async function deleteMemory(id){await api('/api/memories/'+id,{method:'DELETE'});load();}
  async function addEvent(e){e.preventDefault();await api('/api/events',{method:'POST',body:JSON.stringify({title:eventTitle,startsAt:new Date(eventAt).toISOString(),category:eventCat})});ET('');EA('');await load();N('Calendar event saved!');}
- async function addReminder(e){e.preventDefault();await api('/api/reminders',{method:'POST',body:JSON.stringify({title:remTitle,remindAt:new Date(remAt).toISOString()})});RT('');RA('');if('Notification'in window&&Notification.permission==='default')Notification.requestPermission();await load();N('Reminder saved!');}
+ async function addReminder(e){e.preventDefault();const due=new Date(remAt).toISOString();await api('/api/reminders',{method:'POST',body:JSON.stringify({title:remTitle,remindAt:due})});await scheduleNativeReminder(remTitle,due);RT('');RA('');if('Notification'in window&&Notification.permission==='default')Notification.requestPermission();await load();N('Reminder saved!');}
  async function addTask(e){e.preventDefault();await api('/api/tasks',{method:'POST',body:JSON.stringify({title:taskTitle})});TT('');load();}
  const monthStart=new Date(month.getFullYear(),month.getMonth(),1), days=new Date(month.getFullYear(),month.getMonth()+1,0).getDate(), offset=monthStart.getDay();
  const eventDays=useMemo(()=>new Set(events.map(x=>new Date(x.startsAt).toDateString())),[events]);
