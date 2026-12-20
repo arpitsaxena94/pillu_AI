@@ -5,5 +5,5 @@ import java.time.Instant;
 import java.util.List;
 public interface ReminderRepository extends JpaRepository<Reminder,Long> {
  List<Reminder> findAllByOrderByRemindAtAsc();
- List<Reminder> findByNotifiedFalseAndCompletedFalseAndRemindAtLessThanEqual(Instant now);
+ List<Reminder> findByEnabledTrueAndNotifiedFalseAndCompletedFalseAndRemindAtLessThanEqual(Instant now);
 }
