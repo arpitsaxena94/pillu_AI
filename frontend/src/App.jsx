@@ -13,6 +13,8 @@ const API=import.meta.env.VITE_API_BASE_URL||'';
 async function api(path,opts={}){const r=await fetch(API+path,{...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}});if(!r.ok)throw Error(await r.text());return r.status===204?null:r.json();}
 function say(text){if(!('speechSynthesis'in window))return; speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='hi-IN';u.pitch=1.18;u.rate=.94;u.onstart=()=>{};u.onend=()=>{};const v=speechSynthesis.getVoices();u.voice=v.find(x=>/female|samantha|zira|heera|google हिन्दी|hindi.*female/i.test(x.name+' '+x.lang))||v.find(x=>x.lang?.toLowerCase().startsWith('hi'))||null;speechSynthesis.speak(u);}
 const pad=n=>String(n).padStart(2,'0');
+const toLocalDateTimeValue=value=>{const d=new Date(value);if(Number.isNaN(d.getTime()))return '';return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;};
+const sortReminders=items=>[...items].sort((a,b)=>new Date(a.remindAt)-new Date(b.remindAt));
 function vapidKeyBytes(value){
  const raw=String(value||'').trim().replace(/^["']|["']$/g,'').replace(/\s+/g,'');
  if(!raw||!/^[A-Za-z0-9_-]+$/.test(raw))throw new Error('VAPID public key malformed hai. Backend VAPID_PUBLIC_KEY ko base64url format mein check karein.');
@@ -139,18 +141,53 @@ export default function App(){
  async function deleteMemory(id){await api('/api/memories/'+id,{method:'DELETE'});load();}
  async function addEvent(e){e.preventDefault();await api('/api/events',{method:'POST',body:JSON.stringify({title:eventTitle,startsAt:new Date(eventAt).toISOString(),category:eventCat})});ET('');EA('');await load();N('Calendar event saved!');}
  async function saveReminder(e){
-  e.preventDefault();const due=new Date(remAt).toISOString();
-  const payload={title:remTitle,remindAt:due,repeatType:remRepeat,voiceMessage:remVoice};
-  let saved;
-  if(editReminderId){saved=await api('/api/reminders/'+editReminderId,{method:'PUT',body:JSON.stringify(payload)});}
-  else {saved=await api('/api/reminders',{method:'POST',body:JSON.stringify(payload)});}
-  if(saved?.id)await scheduleNativeReminder(saved.title||remTitle,due,saved.id,remVoice||'',voiceOn,nativeRingtoneUri,remRepeat);
-  RT('');RA('');RR('NONE');RV('');ERI(null);await load();N(editReminderId?'Reminder updated!':'Reminder saved!');
+  e.preventDefault();
+  const title=remTitle.trim(), parsed=new Date(remAt);
+  if(!title){N('Reminder ka title likhein.');return;}
+  if(!remAt||Number.isNaN(parsed.getTime())){N('Valid date aur time select karein.');return;}
+  if(parsed.getTime()<=Date.now()){N('Reminder ke liye future date aur time select karein.');return;}
+  const due=parsed.toISOString(), editingId=editReminderId;
+  const payload={title,remindAt:due,repeatType:remRepeat,voiceMessage:remVoice.trim()};
+  try{
+   const saved=editingId
+    ? await api('/api/reminders/'+editingId,{method:'PUT',body:JSON.stringify(payload)})
+    : await api('/api/reminders',{method:'POST',body:JSON.stringify(payload)});
+   if(editingId)await cancelNativeReminder(editingId);
+   if(saved?.id&&saved.enabled!==false)await scheduleNativeReminder(saved.title||title,due,saved.id,remVoice.trim(),voiceOn,nativeRingtoneUri,remRepeat);
+   R(current=>sortReminders(editingId?current.map(x=>x.id===saved.id?saved:x).filter(Boolean):[...current,saved]));
+   RT('');RA('');RR('NONE');RV('');ERI(null);
+   N(editingId?'Reminder updated!':'Reminder saved!');
+  }catch(err){N('Reminder save nahi hua: '+(err.message||'Server error'));}
  }
- function editReminder(r){ERI(r.id);RT(r.title);RA(new Date(r.remindAt).toISOString().slice(0,16));RR(r.repeatType||'NONE');RV(r.voiceMessage||'');}
- async function toggleReminder(r){const enabled=r.enabled===false;await api('/api/reminders/'+r.id,{method:'PUT',body:JSON.stringify({enabled:String(enabled),title:r.title,remindAt:r.remindAt,repeatType:r.repeatType||'NONE',voiceMessage:r.voiceMessage||''})});if(enabled)await scheduleNativeReminder(r.title,r.remindAt,r.id,r.voiceMessage||'',voiceOn,nativeRingtoneUri,r.repeatType||'NONE');else await cancelNativeReminder(r.id);await load();}
- async function completeReminder(id){await api('/api/reminders/'+id+'/complete',{method:'PATCH'});await cancelNativeReminder(id);await load();}
- async function deleteReminder(id){if(!window.confirm('Delete this reminder?'))return;await api('/api/reminders/'+id,{method:'DELETE'});await cancelNativeReminder(id);await load();}
+ function editReminder(r){ERI(r.id);RT(r.title);RA(toLocalDateTimeValue(r.remindAt));RR(r.repeatType||'NONE');RV(r.voiceMessage||'');}
+ async function toggleReminder(r){
+  const enabled=r.enabled===false;
+  try{
+   const updated=await api('/api/reminders/'+r.id,{method:'PUT',body:JSON.stringify({enabled:String(enabled)})});
+   R(current=>sortReminders(current.map(x=>x.id===r.id?updated:x)));
+   if(enabled)await scheduleNativeReminder(updated.title,updated.remindAt,updated.id,updated.voiceMessage||'',voiceOn,nativeRingtoneUri,updated.repeatType||'NONE');
+   else await cancelNativeReminder(r.id);
+   N(enabled?'Reminder enabled!':'Reminder paused.');
+  }catch(err){N('Reminder status update nahi hua: '+(err.message||'Server error'));}
+ }
+ async function completeReminder(id){
+  const before=reminders.find(x=>x.id===id);
+  try{
+   const updated=await api('/api/reminders/'+id+'/complete',{method:'PATCH'});
+   R(current=>sortReminders(current.map(x=>x.id===id?updated:x)));
+   if(updated.completed)await cancelNativeReminder(id);
+   else if(new Date(updated.remindAt)>new Date())await scheduleNativeReminder(updated.title,updated.remindAt,updated.id,updated.voiceMessage||'',voiceOn,nativeRingtoneUri,updated.repeatType||'NONE');
+   N(updated.completed?'Reminder completed!':'Reminder restored.');
+  }catch(err){N('Reminder complete nahi hua: '+(err.message||'Server error'));if(before)R(current=>current.map(x=>x.id===id?before:x));}
+ }
+ async function deleteReminder(id){
+  if(!window.confirm('Delete this reminder?'))return;
+  const previous=reminders;
+  R(current=>current.filter(x=>x.id!==id));
+  if(editReminderId===id){ERI(null);RT('');RA('');RR('NONE');RV('');}
+  try{await api('/api/reminders/'+id,{method:'DELETE'});await cancelNativeReminder(id);N('Reminder deleted.');}
+  catch(err){R(previous);N('Delete nahi hua: '+(err.message||'Server error'));}
+ }
  async function testReminderSound(){
   const msg='Hello! Main Pillu hoon. Ye tumhara reminder notification test hai.';
   if(Capacitor.isNativePlatform()){try{await NativePillu.test({title:'Pillu AI Test Notification',voiceMessage:msg,voiceEnabled:voiceOn,soundEnabled:true,soundUri:nativeRingtoneUri});}catch(e){N('Native test failed: '+e.message);}}
