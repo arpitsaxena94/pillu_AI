@@ -1,45 +1,12 @@
 package com.pillu.ai;
-
-import android.app.*;
-import android.content.Intent;
-import android.os.Build;
-import android.os.IBinder;
-import android.speech.tts.TextToSpeech;
-import java.util.Locale;
-
-public class ReminderVoiceService extends Service {
-  private TextToSpeech tts;
-  private static final String CHANNEL = "pillu_voice_reminders";
-  @Override public void onCreate() {
-    super.onCreate();
-    if (Build.VERSION.SDK_INT >= 26) {
-      NotificationChannel ch = new NotificationChannel(CHANNEL, "Pillu voice reminders", NotificationManager.IMPORTANCE_LOW);
-      ch.setSound(null, null); ch.enableVibration(false);
-      ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(ch);
-    }
-  }
-  @Override public int onStartCommand(Intent intent, int flags, int startId) {
-    String title = intent == null ? "Aapka reminder aa gaya hai." : intent.getStringExtra("title");
-    if (title == null) title = "Aapka reminder aa gaya hai.";
-    Notification n = new Notification.Builder(this, CHANNEL)
-      .setContentTitle("Pillu AI").setContentText(title).setSmallIcon(getApplicationInfo().icon)
-      .setOngoing(true).build();
-    startForeground(7301, n);
-    final String spoken = "Hello! Aapka reminder hai. " + title;
-    tts = new TextToSpeech(getApplicationContext(), status -> {
-      if (status == TextToSpeech.SUCCESS) {
-        tts.setLanguage(new Locale("hi", "IN"));
-        tts.setSpeechRate(0.94f);
-        if (Build.VERSION.SDK_INT >= 21) tts.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "pillu-reminder");
-        else tts.speak(spoken, TextToSpeech.QUEUE_FLUSH, null);
-      }
-      new android.os.Handler(getMainLooper()).postDelayed(() -> {
-        if (tts != null) { tts.stop(); tts.shutdown(); tts = null; }
-        stopForeground(true); stopSelf(startId);
-      }, 12000);
-    });
-    return START_NOT_STICKY;
-  }
-  @Override public void onDestroy() { if (tts != null) { tts.stop(); tts.shutdown(); } super.onDestroy(); }
-  @Override public IBinder onBind(Intent intent) { return null; }
+import android.app.*;import androidx.core.app.NotificationCompat;import android.content.*;import android.media.Ringtone;import android.media.RingtoneManager;import android.net.Uri;import android.os.*;import android.speech.tts.TextToSpeech;import java.util.Locale;
+public class ReminderVoiceService extends Service{
+ private TextToSpeech tts;private Ringtone tone;private Handler h;private static final String CHANNEL="pillu_voice_reminders";
+ public void onCreate(){super.onCreate();h=new Handler(getMainLooper());if(Build.VERSION.SDK_INT>=26){NotificationChannel c=new NotificationChannel(CHANNEL,"Pillu reminders",NotificationManager.IMPORTANCE_HIGH);c.setDescription("Pillu reminder sound and voice");c.setSound(null,null);c.enableVibration(false);((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(c);}}
+ public int onStartCommand(Intent i,int f,int id){String title=i==null?"Reminder":i.getStringExtra("title");if(title==null)title="Reminder";String msg=i==null?"":i.getStringExtra("voiceMessage");boolean v=i==null||i.getBooleanExtra("voiceEnabled",true),s=i==null||i.getBooleanExtra("soundEnabled",true);String u=i==null?null:i.getStringExtra("soundUri");Notification n=new NotificationCompat.Builder(this,CHANNEL).setContentTitle("Pillu AI").setContentText(title).setSmallIcon(getApplicationInfo().icon).setAutoCancel(true).build();startForeground(7301,n);
+ if(s)try{Uri uri=u==null||u.isEmpty()?RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION):Uri.parse(u);tone=RingtoneManager.getRingtone(this,uri);if(tone!=null)tone.play();}catch(Exception ignored){}
+ if(v){String say=msg==null||msg.trim().isEmpty()?"Hello! Aapka reminder hai. "+title:msg;tts=new TextToSpeech(getApplicationContext(),st->{if(st==TextToSpeech.SUCCESS){tts.setLanguage(new Locale("hi","IN"));tts.setSpeechRate(.94f);if(Build.VERSION.SDK_INT>=21)tts.speak(say,TextToSpeech.QUEUE_FLUSH,null,"pillu-reminder");else tts.speak(say,TextToSpeech.QUEUE_FLUSH,null);}});}
+ h.postDelayed(()->{clean();stopForeground(true);stopSelf(id);},18000);return START_NOT_STICKY;}
+ private void clean(){try{if(tone!=null&&tone.isPlaying())tone.stop();}catch(Exception ignored){}if(tts!=null){tts.stop();tts.shutdown();tts=null;}}
+ public void onDestroy(){if(h!=null)h.removeCallbacksAndMessages(null);clean();super.onDestroy();}public IBinder onBind(Intent i){return null;}
 }

@@ -26,3 +26,6 @@
 .install-btn{white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .installed-pill{font-size:12px;color:#27734c;background:#e5f7ed;border-radius:999px;padding:9px 12px;font-weight:700}
 @media(max-width:560px){.header-actions{gap:6px}.install-btn{font-size:12px;padding:9px 10px}.datepill{font-size:11px}}
+
+/* Reminder center responsive controls */
+.reminder-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}.reminder-row{flex-wrap:wrap}.reminder-row>span{min-width:180px}.reminder-row button,.card>button,.card label+button{border:1px solid #dce6f5;background:#f2f6ff;color:#245da7;border-radius:9px;padding:8px 11px;font:800 12px Nunito;cursor:pointer}.card label{display:flex;flex-direction:column;gap:6px;margin:10px 0;font-size:13px;font-weight:800;color:#3a5278}.card label input,.card label select{border:1px solid #dfe6f1;border-radius:9px;padding:10px;font:600 13px Nunito}.row-actions{display:flex;gap:10px;flex-wrap:wrap}@media(max-width:600px){.reminder-top{align-items:stretch}.reminder-top button{width:100%;justify-content:center}.reminder-row{align-items:flex-start}.reminder-row>span{flex-basis:100%}.reminder-row button{flex:1}.card{padding:15px}}

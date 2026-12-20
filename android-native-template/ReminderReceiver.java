@@ -1,15 +1,5 @@
 package com.pillu.ai;
-
-import android.content.BroadcastReceiver;
-import android.content.Context;
-import android.content.Intent;
-import android.os.Build;
-
-public class ReminderReceiver extends BroadcastReceiver {
-  @Override public void onReceive(Context context, Intent intent) {
-    Intent service = new Intent(context, ReminderVoiceService.class);
-    service.putExtra("title", intent.getStringExtra("title"));
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(service);
-    else context.startService(service);
-  }
+import android.content.*;import android.os.Build;import android.app.*;import org.json.*;
+public class ReminderReceiver extends BroadcastReceiver{
+ @Override public void onReceive(Context c,Intent in){if(Intent.ACTION_BOOT_COMPLETED.equals(in.getAction())){ReminderAlarmStore.restore(c);return;}String id=in.getStringExtra("id");Intent s=new Intent(c,ReminderVoiceService.class);s.putExtras(in);if(Build.VERSION.SDK_INT>=26)c.startForegroundService(s);else c.startService(s);if(id!=null){String repeat=in.getStringExtra("repeatType");if("DAILY".equalsIgnoreCase(repeat)||"WEEKLY".equalsIgnoreCase(repeat)){org.json.JSONArray a=ReminderAlarmStore.all(c);for(int n=0;n<a.length();n++){org.json.JSONObject x=a.optJSONObject(n);if(x!=null&&id.equals(x.optString("id"))){try{x.put("at",x.optLong("at")+("DAILY".equalsIgnoreCase(repeat)?86400000L:604800000L));ReminderAlarmStore.save(c,x);ReminderAlarmStore.schedule(c,x);}catch(Exception ignored){}break;}}}else ReminderAlarmStore.remove(c,id);}}
 }
