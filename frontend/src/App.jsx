@@ -1,11 +1,12 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import { registerPlugin, Capacitor } from '@capacitor/core';
 const NativePillu = registerPlugin('PilluReminder');
-async function scheduleNativeReminder(title, remindAt) {
+async function scheduleNativeReminder(title, remindAt, id, voiceMessage='', voiceEnabled=true, soundUri='') {
   if (!Capacitor.isNativePlatform()) return;
-  try { await NativePillu.schedule({ title, at: new Date(remindAt).getTime() }); }
-  catch (e) { console.warn('Native reminder scheduling failed:', e); }
+  try { await NativePillu.schedule({ id:String(id||Date.now()), title, at:new Date(remindAt).getTime(), voiceMessage, voiceEnabled, soundEnabled:true, soundUri }); }
+  catch (e) { console.warn('Native reminder scheduling failed:',e); }
 }
+async function cancelNativeReminder(id){if(Capacitor.isNativePlatform()&&id!=null){try{await NativePillu.cancel({id:String(id)});}catch(e){console.warn('Native reminder cancel failed:',e);}}}
 import {Home,CalendarDays,MessageCircle,Bell,CheckSquare,Mic,Send,Plus,Trash2,Volume2,Sun,Moon,Settings,StickyNote,PawPrint,Brain} from 'lucide-react';
 import './style.css';
 const API=import.meta.env.VITE_API_BASE_URL||'';
@@ -22,7 +23,7 @@ export default function App(){
  }
  const recognitionRef=useRef(null),continuousRef=useRef(false);
  const [tab,S]=useState('home'),[events,E]=useState([]),[reminders,R]=useState([]),[tasks,T]=useState([]),[messages,M]=useState([]),[input,I]=useState(''),[busy,B]=useState(false),[notice,N]=useState(''),[month,SM]=useState(new Date()),[eventTitle,ET]=useState(''),[eventAt,EA]=useState(''),[eventCat,EC]=useState('Personal'),[remTitle,RT]=useState(''),[remAt,RA]=useState(''),[taskTitle,TT]=useState(''),[note,NOTE]=useState(localStorage.getItem('pillu-note')||''),[voiceOn,VO]=useState(true),[notifPermission,NP]=useState(('Notification'in window)?Notification.permission:'unsupported'),[pushStatus,PS]=useState({configured:false,subscriptions:0}),[memories,MM]=useState([]),[memoryText,MT]=useState('');
- const [editReminderId,ERI]=useState(null),[remRepeat,RR]=useState('NONE'),[remVoice,RV]=useState(''),[ringtone,RTONE]=useState('chime'),[ringtoneUrl,RURL]=useState('');
+ const [editReminderId,ERI]=useState(null),[remRepeat,RR]=useState('NONE'),[remVoice,RV]=useState(''),[ringtone,RTONE]=useState('chime'),[ringtoneUrl,RURL]=useState(''),[nativeRingtoneUri,NRU]=useState(''),[nativeRingtoneName,NRN]=useState('');
  const now=new Date(), todayKey=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
  async function load(){try{const [e,r,t,m,h]=await Promise.all([api('/api/events'),api('/api/reminders'),api('/api/tasks'),api('/api/chat/history'),api('/api/memories')]);E(e);R(r);T(t);M(m);MM(h);}catch{N('Backend connect nahi hua. MySQL aur Spring Boot start karein.');}}
  useEffect(()=>{load();api('/api/push/status').then(PS).catch(()=>{});},[]);
@@ -50,7 +51,7 @@ export default function App(){
     let reply='';
     if(remember){await api('/api/memories',{method:'POST',body:JSON.stringify({content:remember[1],category:'Personal'})});reply='Bilkul! Maine ye baat apni memory mein save kar li. 🧠';}
     if(task){await api('/api/tasks',{method:'POST',body:JSON.stringify({title:task[1]})});reply='Task add kar diya! ✅';}
-    if(reminder){const date=new Date(reminder[2].replace(' ','T'));await api('/api/reminders',{method:'POST',body:JSON.stringify({title:reminder[1],remindAt:date.toISOString()})});await scheduleNativeReminder(reminder[1],date.toISOString());reply='Reminder save kar diya! 🔔';}
+    if(reminder){const date=new Date(reminder[2].replace(' ','T'));const saved=await api('/api/reminders',{method:'POST',body:JSON.stringify({title:reminder[1],remindAt:date.toISOString()})});await scheduleNativeReminder(reminder[1],date.toISOString(),saved.id,'',voiceOn,nativeRingtoneUri);reply='Reminder save kar diya! 🔔';}
     if(event){const date=new Date(event[2].replace(' ','T'));await api('/api/events',{method:'POST',body:JSON.stringify({title:event[1],startsAt:date.toISOString(),category:'Personal'})});reply='Calendar event save kar diya! 📅';}
     M(x=>[...x,{role:'assistant',content:reply}]);EX('happy');if(voiceOn)say(reply);await load();
    }catch{M(x=>[...x,{role:'assistant',content:'Action save nahi ho paya. Date/time aur backend check karo.'}]);}
@@ -113,20 +114,23 @@ export default function App(){
  async function saveReminder(e){
   e.preventDefault();const due=new Date(remAt).toISOString();
   const payload={title:remTitle,remindAt:due,repeatType:remRepeat,voiceMessage:remVoice};
-  if(editReminderId) await api('/api/reminders/'+editReminderId,{method:'PUT',body:JSON.stringify(payload)});
-  else {await api('/api/reminders',{method:'POST',body:JSON.stringify(payload)});await scheduleNativeReminder(remTitle,due);}
+  let saved;
+  if(editReminderId){saved=await api('/api/reminders/'+editReminderId,{method:'PUT',body:JSON.stringify(payload)});}
+  else {saved=await api('/api/reminders',{method:'POST',body:JSON.stringify(payload)});}
+  if(saved?.id)await scheduleNativeReminder(saved.title||remTitle,due,saved.id,remVoice||'',voiceOn,nativeRingtoneUri);
   RT('');RA('');RR('NONE');RV('');ERI(null);await load();N(editReminderId?'Reminder updated!':'Reminder saved!');
  }
  function editReminder(r){ERI(r.id);RT(r.title);RA(new Date(r.remindAt).toISOString().slice(0,16));RR(r.repeatType||'NONE');RV(r.voiceMessage||'');}
- async function toggleReminder(r){await api('/api/reminders/'+r.id,{method:'PUT',body:JSON.stringify({enabled:String(!r.enabled),title:r.title,remindAt:r.remindAt,repeatType:r.repeatType||'NONE',voiceMessage:r.voiceMessage||''})});await load();}
- async function completeReminder(id){await api('/api/reminders/'+id+'/complete',{method:'PATCH'});await load();}
- async function deleteReminder(id){if(!window.confirm('Delete this reminder?'))return;await api('/api/reminders/'+id,{method:'DELETE'});await load();}
+ async function toggleReminder(r){const enabled=r.enabled===false;await api('/api/reminders/'+r.id,{method:'PUT',body:JSON.stringify({enabled:String(enabled),title:r.title,remindAt:r.remindAt,repeatType:r.repeatType||'NONE',voiceMessage:r.voiceMessage||''})});if(enabled)await scheduleNativeReminder(r.title,r.remindAt,r.id,r.voiceMessage||'',voiceOn,nativeRingtoneUri);else await cancelNativeReminder(r.id);await load();}
+ async function completeReminder(id){await api('/api/reminders/'+id+'/complete',{method:'PATCH'});await cancelNativeReminder(id);await load();}
+ async function deleteReminder(id){if(!window.confirm('Delete this reminder?'))return;await api('/api/reminders/'+id,{method:'DELETE'});await cancelNativeReminder(id);await load();}
  async function testReminderSound(){
   const msg='Hello! Main Pillu hoon. Ye tumhara reminder notification test hai.';
-  if(ringtoneUrl){const a=new Audio(ringtoneUrl);a.play().catch(()=>N('Sound play karne ke liye page par interaction karein.'));}
-  else if(ringtone==='chime'){try{const C=window.AudioContext||window.webkitAudioContext;if(C){const c=new C(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.value=.08;o.start();o.stop(c.currentTime+.22);}}catch{}}
-  if(voiceOn)say(msg);await testNotification();N('Test notification, ringtone aur voice trigger kiye.');
+  if(Capacitor.isNativePlatform()){try{await NativePillu.test({title:'Pillu AI Test Notification',voiceMessage:msg,voiceEnabled:voiceOn,soundEnabled:true,soundUri:nativeRingtoneUri});}catch(e){N('Native test failed: '+e.message);}}
+  else {if(ringtoneUrl){const a=new Audio(ringtoneUrl);a.play().catch(()=>N('Sound play karne ke liye page par interaction karein.'));}else if(ringtone==='chime'){try{const C=window.AudioContext||window.webkitAudioContext;if(C){const c=new C(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.value=.08;o.start();o.stop(c.currentTime+.22);}}catch{}}if(voiceOn)say(msg);await testNotification();}
+  N('Test notification trigger kiya.');
  }
+ async function chooseNativeRingtone(){if(!Capacitor.isNativePlatform()){N('Android app mein is button se device audio file select karein.');return;}try{const result=await NativePillu.pickRingtone();NRU(result.uri);NRN(result.name||'Custom ringtone');N('Android custom ringtone selected.');}catch(e){N('Ringtone select nahi hua: '+e.message);}}
  function chooseRingtone(e){const file=e.target.files?.[0];if(!file)return;if(ringtoneUrl)URL.revokeObjectURL(ringtoneUrl);RURL(URL.createObjectURL(file));RTONE(file.name);}
  async function addReminder(e){e.preventDefault();const due=new Date(remAt).toISOString();await api('/api/reminders',{method:'POST',body:JSON.stringify({title:remTitle,remindAt:due})});await scheduleNativeReminder(remTitle,due);RT('');RA('');if('Notification'in window&&Notification.permission==='default')Notification.requestPermission();await load();N('Reminder saved!');}
  async function addTask(e){e.preventDefault();await api('/api/tasks',{method:'POST',body:JSON.stringify({title:taskTitle})});TT('');load();}
@@ -145,7 +149,7 @@ export default function App(){
  {tab==='reminders'&&<section className="card">
  <div className="reminder-top"><div><h2>Reminder Center</h2><p className="muted">Manage reminders and test Android notifications.</p></div><button className="gold" onClick={testReminderSound}>🔔 Test Notification</button></div>
  <div className="grid"><div className="card"><h3>Notification setup</h3><p className="muted">Permission: {notifPermission} · Push subscriptions: {pushStatus.subscriptions||0}</p><button onClick={enableNotifications}>Allow notifications</button><button onClick={subscribePush}>Enable background mobile push</button><button onClick={testBackgroundPush}>Send server push test</button></div>
- <div className="card"><h3>Sound & voice</h3><label className="toggle"><input type="checkbox" checked={voiceOn} onChange={e=>VO(e.target.checked)}/> Pillu voice announcements</label><label>Ringtone<select value={ringtone} onChange={e=>{RTONE(e.target.value);RURL('');}}><option value="chime">Soft chime</option><option value="custom">Custom audio file</option></select></label><label>Upload MP3/WAV<input type="file" accept="audio/*" onChange={chooseRingtone}/></label>{ringtoneUrl&&<audio controls src={ringtoneUrl}/>}<button onClick={testReminderSound}>▶ Preview ringtone + voice</button></div></div>
+ <div className="card"><h3>Sound & voice</h3><label className="toggle"><input type="checkbox" checked={voiceOn} onChange={e=>VO(e.target.checked)}/> Pillu voice announcements</label><label>Ringtone<select value={ringtone} onChange={e=>{RTONE(e.target.value);RURL('');}}><option value="chime">Soft chime</option><option value="custom">Custom audio file</option></select></label><label>Upload / preview on web<input type="file" accept="audio/*" onChange={chooseRingtone}/></label>{ringtoneUrl&&<audio controls src={ringtoneUrl}/>}<button type="button" onClick={chooseNativeRingtone}>Choose ringtone from Android</button>{nativeRingtoneName&&<p className="muted">Android ringtone: {nativeRingtoneName}</p>}<button onClick={testReminderSound}>▶ Preview ringtone + voice</button></div></div>
  <h3>{editReminderId?'Edit reminder':'Create reminder'}</h3><form className="form" onSubmit={saveReminder}>
  <input required placeholder="Reminder title" value={remTitle} onChange={e=>RT(e.target.value)}/><input required type="datetime-local" value={remAt} onChange={e=>RA(e.target.value)}/>
  <select value={remRepeat} onChange={e=>RR(e.target.value)}><option value="NONE">Do not repeat</option><option value="DAILY">Every day</option><option value="WEEKLY">Every week</option></select>
