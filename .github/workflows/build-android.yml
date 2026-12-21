@@ -7,6 +7,7 @@ on:
       - "frontend/package.json"
       - "frontend/package-lock.json"
       - "frontend/src/**"
+      - "android-native-template/**"
       - "frontend/capacitor.config.json"
       - "backend/src/main/java/com/pillu/config/WebConfig.java"
       - "backend/src/main/resources/application.properties"
@@ -46,6 +47,51 @@ jobs:
       - name: Sync Capacitor Android
         working-directory: frontend
         run: npx cap sync android
+      - name: Install native reminder voice service
+        run: |
+          set -e
+          JAVA_DIR="frontend/android/app/src/main/java/com/pillu/ai"
+          mkdir -p "$JAVA_DIR"
+          cp android-native-template/PilluReminderPlugin.java android-native-template/ReminderAlarmStore.java android-native-template/ReminderReceiver.java android-native-template/ReminderVoiceService.java "$JAVA_DIR/"
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          base = Path("frontend/android/app/src/main")
+          manifest = base / "AndroidManifest.xml"
+          s = manifest.read_text()
+          permissions = [
+            "android.permission.RECEIVE_BOOT_COMPLETED",
+            "android.permission.SCHEDULE_EXACT_ALARM",
+            "android.permission.FOREGROUND_SERVICE",
+            "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+            "android.permission.POST_NOTIFICATIONS",
+          ]
+          for permission in permissions:
+            tag = f'<uses-permission android:name="{permission}"/>'
+            if tag not in s:
+              s = s.replace("<application", tag + "\\n    <application", 1)
+          components = [
+            '<receiver android:name="com.pillu.ai.ReminderReceiver" android:enabled="true" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>',
+            '<service android:name="com.pillu.ai.ReminderVoiceService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaPlayback"/>',
+          ]
+          for component in components:
+            if component.split(' android:')[0] not in s:
+              s = s.replace("</application>", component + "\\n    </application>", 1)
+          manifest.write_text(s)
+          mains = list((base / "java").rglob("MainActivity.java"))
+          if not mains:
+            raise SystemExit("MainActivity.java not found")
+          main = mains[0]
+          s = main.read_text()
+          if "import com.pillu.ai.PilluReminderPlugin;" not in s:
+            s = re.sub(r"(package [^;]+;)", r"\\1\\n\\nimport com.pillu.ai.PilluReminderPlugin;", s, count=1)
+          if "registerPlugin(PilluReminderPlugin.class);" not in s:
+            if "void onCreate(" in s:
+              s = re.sub(r"(void onCreate\\([^)]*\\)\\s*\\{)", r"\\1\\n        registerPlugin(PilluReminderPlugin.class);", s, count=1)
+            else:
+              s = s.replace("{", "{\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        registerPlugin(PilluReminderPlugin.class);\\n        super.onCreate(savedInstanceState);\\n    }", 1)
+          main.write_text(s)
+          PY
       - name: Build debug APK
         working-directory: frontend/android
         run: |
