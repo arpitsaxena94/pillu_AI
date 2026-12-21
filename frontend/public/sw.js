@@ -1,4 +1,4 @@
-const VERSION = 'pillu-shell-v3';
+const VERSION = 'pillu-shell-v4';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/pillu-icon.svg', '/pillu-192.png', '/pillu-512.png', '/pillu-avatar.png'];
 
 self.addEventListener('install', event => {
@@ -70,7 +70,7 @@ self.addEventListener('push', event => {
   const body = payload.body || payload.message || 'You have a new update.';
   const options = {
     body,
-    icon: '/pillu-192.png',
+    icon: payload.icon || '/pillu-192.png',
     badge: '/pillu-192.png',
     tag: payload.tag || 'pillu-push',
     renotify: true,
