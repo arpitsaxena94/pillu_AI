@@ -53,12 +53,19 @@ public class PlannerDemoDataSeeder implements CommandLineRunner {
             .filter(e -> {
                 String title = e.getTitle() == null ? "" : e.getTitle();
                 String category = e.getCategory() == null ? "" : e.getCategory();
-                return title.startsWith("DEMO FICTIONAL —")
-                    || title.startsWith("Daily Festival Demo ·")
-                    || category.equalsIgnoreCase("Fictional Demo Festival")
-                    || category.equalsIgnoreCase("Daily Festival · Demo");
+                String normalizedTitle = title.trim().toLowerCase(java.util.Locale.ROOT);
+                String normalizedCategory = category.trim().toLowerCase(java.util.Locale.ROOT);
+                return normalizedTitle.startsWith("demo fictional")
+                    || normalizedTitle.startsWith("daily festival demo")
+                    || normalizedCategory.equals("fictional demo festival")
+                    || normalizedCategory.startsWith("daily festival")
+                    || normalizedCategory.startsWith("daily festival ·");
             }).toList();
-        if (!oldFillers.isEmpty()) events.deleteAll(oldFillers);
+        if (!oldFillers.isEmpty()) {
+            events.deleteAll(oldFillers);
+            events.flush();
+            System.out.println("Pillu planner: removed " + oldFillers.size() + " obsolete generic daily festival rows.");
+        }
     }
 
     private void seedFestivals2027() {
@@ -169,7 +176,7 @@ public class PlannerDemoDataSeeder implements CommandLineRunner {
         );
         Set<LocalDate> namedDemoDates = new HashSet<>();
         for (CalendarEvent e : events.findAll()) {
-            if ("World Festival · Demo".equalsIgnoreCase(e.getCategory()) && e.getStartsAt() != null)
+            if (e.getCategory() != null && e.getCategory().startsWith("World Festival · Demo ·") && e.getStartsAt() != null)
                 namedDemoDates.add(e.getStartsAt().atZone(APP_ZONE).toLocalDate());
         }
         List<CalendarEvent> missingWorldFestivals = new java.util.ArrayList<>();
