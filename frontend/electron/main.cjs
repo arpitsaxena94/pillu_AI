@@ -96,11 +96,12 @@ function runWindowsAudio(preferences, message) {
   const text64 = Buffer.from(String(message || 'Pillu AI reminder')).toString('base64');
   const gender = preferences.voiceStyle === 'anime-boy' ? 'Male' : 'Female';
   const voiceScript = voiceOn
-    ? "$t=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + text64 + "')); Add-Type -AssemblyName System.Speech; $s=New-Object System.Speech.Synthesis.SpeechSynthesizer; $v=$s.GetInstalledVoices() | Where-Object {$_.VoiceInfo.Gender.ToString() -eq '" + gender + "'} | Select-Object -First 1; if($v){$s.SelectVoice($v.VoiceInfo.Name)}; $s.Rate=" + (gender === 'Female' ? '1' : '-1') + "; $s.Speak($t); $s.Dispose()"
+    ? "$t=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + text64 + "')); try { Add-Type -AssemblyName System.Speech -ErrorAction Stop; $s=New-Object System.Speech.Synthesis.SpeechSynthesizer; $v=$s.GetInstalledVoices() | Where-Object {$_.Enabled -and $_.VoiceInfo.Gender.ToString() -eq '" + gender + "'} | Select-Object -First 1; if($v){$s.SelectVoice($v.VoiceInfo.Name)}; $s.Rate=" + (gender === 'Female' ? '1' : '-1') + "; $s.Volume=100; $s.Speak($t); $s.Dispose() } catch { try { $sp=New-Object -ComObject SAPI.SpVoice; $sp.Volume=100; $sp.Speak($t) | Out-Null } catch { [System.Media.SystemSounds]::Exclamation.Play() } }"
     : '';
   const script = [soundScript, voiceScript].filter(Boolean).join('; ');
   if (!script) return;
   const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', script], { windowsHide: true, detached: true, stdio: 'ignore' });
+  child.on('error', (error) => console.error('Pillu audio process failed to start:', error));
   child.unref();
 }
 
