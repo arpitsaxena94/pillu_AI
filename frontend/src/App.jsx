@@ -3,11 +3,11 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 const PilluReminder = registerPlugin('PilluReminder');
 const notificationIdFor = value => String(value||Date.now()).split('').reduce((n,ch)=>((n*31)+ch.charCodeAt(0))%2147483000,7);
 const NativePillu = {
- async schedule(payload) { return PilluReminder.schedule(payload); },
+ async schedule(payload) { return PilluReminder.schedule({...payload,voiceStyle:localStorage.getItem('pillu-voice-style')||'anime-girl'}); },
  async cancel({id}) { return PilluReminder.cancel({id:String(id)}); },
  async requestNotificationPermission(){return PilluReminder.requestNotificationPermission();},
  async requestExactAlarmPermission(){return PilluReminder.requestExactAlarmPermission();},
- async test(payload){return PilluReminder.test(payload);},
+ async test(payload){return PilluReminder.test({...payload,voiceStyle:localStorage.getItem('pillu-voice-style')||'anime-girl'});},
  async speak({text,voiceStyle}){return PilluReminder.speak({text,voiceStyle});},
  async pickRingtone(){return PilluReminder.pickRingtone();}
 };
