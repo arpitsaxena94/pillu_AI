@@ -7,7 +7,8 @@ import java.time.Instant;
 public class Reminder {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  private String title;
- private Instant remindAt;\n private Instant lastTriggeredAt;
+ private Instant remindAt;
+ private Instant lastTriggeredAt;
  private boolean completed = false;
  private boolean notified = false;
  @Column(nullable=false, columnDefinition="boolean default true") private boolean enabled = true;
