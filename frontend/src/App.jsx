@@ -1,6 +1,17 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import { registerPlugin, Capacitor } from '@capacitor/core';
-const NativePillu = registerPlugin('PilluReminder');
+import { Capacitor } from '@capacitor/core';
+import { LocalNotifications } from '@capacitor/local-notifications';
+const notificationIdFor = value => String(value||Date.now()).split('').reduce((n,ch)=>((n*31)+ch.charCodeAt(0))%2147483000,7);
+const NativePillu = {
+ async schedule({id,title,at,voiceMessage=''}) {
+  return LocalNotifications.schedule({notifications:[{id:notificationIdFor(id),title,body:voiceMessage||title,schedule:{at:new Date(at)}}]});
+ },
+ async cancel({id}) { return LocalNotifications.cancel({notifications:[{id:notificationIdFor(id)}]}); },
+ async requestNotificationPermission(){return LocalNotifications.requestPermissions();},
+ async requestExactAlarmPermission(){try{return await LocalNotifications.checkExactNotificationSetting();}catch{return {granted:true};}},
+ async test({title,voiceMessage}){return LocalNotifications.schedule({notifications:[{id:2147483000,title,body:voiceMessage||title,schedule:{at:new Date(Date.now()+1000)}}]});},
+ async pickRingtone(){throw new Error('Custom ringtone picker abhi Android build mein available nahi hai. Android notification sound use hoga.');}
+};
 async function scheduleNativeReminder(title, remindAt, id, voiceMessage='', voiceEnabled=true, soundUri='', repeatType='NONE', soundEnabled=true) {
   if (!Capacitor.isNativePlatform()) return;
   try { await NativePillu.schedule({ id:String(id||Date.now()), title, at:new Date(remindAt).getTime(), voiceMessage, voiceEnabled, soundEnabled, soundUri, repeatType }); }
