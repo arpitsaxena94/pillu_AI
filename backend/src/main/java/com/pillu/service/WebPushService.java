@@ -97,7 +97,7 @@ public class WebPushService {
         for (Reminder reminder : due) {
             String reminderBody = reminder.getVoiceMessage() == null || reminder.getVoiceMessage().isBlank() ? reminder.getTitle() : reminder.getVoiceMessage();
             CompanionProfile companion = activeCompanion();
-            if (companion != null) reminderBody = companion.getName() + ": " + reminderBody;
+            if (companion != null) reminderBody = companionMessage(reminderBody);
             String reminderTitle = companion == null ? "Pillu AI reminder 🐾" : companion.getName() + " · Reminder 🔔";
             Map<String, Object> result = sendToAll(reminderTitle, reminderBody, "reminder-" + reminder.getId());
             if (Boolean.TRUE.equals(result.get("configured")) && ((Number) result.get("delivered")).intValue() > 0) {
@@ -188,7 +188,21 @@ public class WebPushService {
 
     private CompanionProfile activeCompanion() { return companions.findById(1L).orElse(null); }
     private String companionTitle(String fallback) { CompanionProfile c = activeCompanion(); return c == null ? "Pillu AI · " + fallback : c.getName() + " · " + fallback; }
-    private String companionMessage(String message) { CompanionProfile c = activeCompanion(); return c == null ? message : c.getName() + ": " + message; }
+    private String companionMessage(String message) {
+        CompanionProfile c = activeCompanion();
+        if (c == null) return message;
+        String personality = (c.getPersonality() + " " + c.getTraits() + " " + c.getQuirks()).toLowerCase(Locale.ROOT);
+        String tone = personality.contains("tsundere") || personality.contains("sarcastic")
+            ? "Hmph, " + message
+            : personality.contains("playful") || personality.contains("cheerful") || personality.contains("energetic")
+                ? "Chalo chalo! " + message
+                : personality.contains("calm") || personality.contains("wise") || personality.contains("mysterious")
+                    ? "Aaram se, " + message
+                    : personality.contains("caring") || personality.contains("gentle") || personality.contains("kind")
+                        ? "Apna khayal rakhna — " + message
+                        : message;
+        return c.getName() + ": " + tone;
+    }
 
     public Map<String, Object> sendTest() {
         return sendToAll("Pillu AI test notification 🐾", "Arpit, background push notification successfully reach hui!", "pillu-test-" + System.currentTimeMillis());
