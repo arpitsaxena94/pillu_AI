@@ -410,12 +410,12 @@ export default function App(){
  async function copyClip(value){try{await navigator.clipboard.writeText(value);N('Copied to clipboard.');}catch{N('Clipboard access unavailable. Browser permission check karein.');}}
  useEffect(()=>{if(!authenticated)return;api('/api/companion').then(value=>{setActiveCompanion(value||null);if(value?.voiceStyle){VSTYLE(value.voiceStyle);localStorage.setItem('pillu-voice-style',value.voiceStyle);}if(value)localStorage.setItem('pillu-companion',JSON.stringify(value));}).catch(()=>{});},[authenticated]);
  async function loadDreamoriaCharacters(){
-  const base=dreamoriaUrl.trim().replace(/\\/+$/,'');if(!/^https:\\/\\//i.test(base)){N('Dreamoria ka HTTPS URL enter karein.');return;}
+  let base=dreamoriaUrl.trim();while(base.endsWith('/'))base=base.slice(0,-1);if(!base.startsWith('https://')){N('Dreamoria ka HTTPS URL enter karein.');return;}
   setDreamoriaBusy(true);try{localStorage.setItem('pillu-dreamoria-url',base);const response=await fetch(base+'/api/pillu-bridge/roleplay-characters',{credentials:'include',headers:{Accept:'application/json'}});if(response.status===401)throw Error('Dreamoria mein pehle isi browser mein login karein, phir Pillu se Connect dabayein.');if(!response.ok)throw Error('Dreamoria connection failed (HTTP '+response.status+').');const list=await response.json();setDreamoriaCharacters(Array.isArray(list)?list:[]);if(list?.length)setSelectedDreamoriaCharacter(String(list[0].characterId));else N('Dreamoria mein abhi koi saved roleplay character nahi mila.');}catch(error){N(error.message||'Dreamoria connect nahi hua.');}finally{setDreamoriaBusy(false);}
  }
  async function syncDreamoriaCompanion(){
   const character=dreamoriaCharacters.find(item=>String(item.characterId)===String(selectedDreamoriaCharacter));if(!character){N('Pehle Dreamoria ka character select karein.');return;}
-  const base=dreamoriaUrl.trim().replace(/\\/+$/,'');let imageUrl=character.image||'';if(imageUrl&&!/^https?:\\/\\//i.test(imageUrl)){try{imageUrl=new URL(imageUrl,base).href;}catch{}}
+  let base=dreamoriaUrl.trim();while(base.endsWith('/'))base=base.slice(0,-1);let imageUrl=character.image||'';if(imageUrl&&!imageUrl.startsWith('http://')&&!imageUrl.startsWith('https://')){try{imageUrl=new URL(imageUrl,base).href;}catch{}}
   const voiceStyle=/male|boy|man/i.test(String(character.gender||''))?'anime-boy':'anime-girl';
   try{const saved=await api('/api/companion',{method:'PUT',body:JSON.stringify({...character,imageUrl,voiceStyle,sourceSession:character.sessionTitle||''})});setActiveCompanion(saved);VSTYLE(voiceStyle);localStorage.setItem('pillu-voice-style',voiceStyle);localStorage.setItem('pillu-companion',JSON.stringify(saved));N(character.name+' ab Pillu AI companion hai! 🌸');}catch(error){N('Companion sync failed: '+error.message);}
  }
