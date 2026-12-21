@@ -11,6 +11,7 @@ let tray = null;
 let quitting = false;
 let workerTimer = null;
 let workerBusy = false;
+let workerStarted = false;
 let authToken = null;
 let authExpiry = 0;
 
@@ -227,6 +228,7 @@ async function processDueItems(config, credentials) {
 }
 
 async function startBackgroundWorker() {
+  if (workerStarted) return;
   if (process.platform !== 'win32') { app.quit(); return; }
   if (!safeStorage.isEncryptionAvailable()) { app.quit(); return; }
   let config = readConfig();
@@ -247,6 +249,7 @@ async function startBackgroundWorker() {
       console.warn('Pillu background alert check failed:', error.message || error);
     } finally { workerBusy = false; }
   };
+  workerStarted = true;
   await tick();
   workerTimer = setInterval(tick, 15000);
   app.on('before-quit', () => { if (workerTimer) clearInterval(workerTimer); });
@@ -257,6 +260,15 @@ ipcMain.handle('pillu:show-notification', (_event, payload = {}) => {
   showNativeNotification(payload.title || 'Pillu AI', payload.body || '');
   return true;
 });
+ipcMain.handle('pillu:test-voice', (_event, payload = {}) => {
+  runWindowsAudio({ soundOn: false, voiceOn: true, voiceStyle: payload.voiceStyle || 'anime-girl' }, payload.text || 'Hello! Main Windy hoon. Ye tumhara voice test hai.');
+  return true;
+});
+ipcMain.handle('pillu:test-alert', (_event, payload = {}) => {
+  showNativeNotification(payload.title || 'Pillu AI Test', payload.body || 'Windows notification test');
+  if (payload.voiceOn !== false) runWindowsAudio({ soundOn: true, voiceOn: true, voiceStyle: payload.voiceStyle || 'anime-girl' }, payload.voiceText || payload.body || 'Hello! Main Windy hoon.');
+  return true;
+});
 ipcMain.on('pillu:show-window', showWindow);
 ipcMain.handle('pillu:save-account', (_event, payload = {}) => {
   if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows secure credential storage unavailable.');
@@ -265,7 +277,8 @@ ipcMain.handle('pillu:save-account', (_event, payload = {}) => {
   config.backgroundEnabled = true;
   saveConfig(config);
   if (process.platform === 'win32' && app.isPackaged) app.setLoginItemSettings({ openAtLogin: true, openAsHidden: true, args: ['--background'] });
-  return { saved: true, startupEnabled: true };
+  startBackgroundWorker();
+  return { saved: true, startupEnabled: true, workerStarted: true };
 });
 ipcMain.handle('pillu:clear-account', () => {
   const config = readConfig();
@@ -303,7 +316,8 @@ ipcMain.handle('pillu:enable-background', () => {
   config.backgroundEnabled = true;
   saveConfig(config);
   if (process.platform === 'win32' && app.isPackaged) app.setLoginItemSettings({ openAtLogin: true, openAsHidden: true, args: ['--background'] });
-  return { enabled: true, startsWithWindows: true };
+  startBackgroundWorker();
+  return { enabled: true, startsWithWindows: true, workerStarted: true };
 });
 ipcMain.handle('pillu:disable-background', () => {
   const config = readConfig();
@@ -317,6 +331,7 @@ app.whenReady().then(() => {
   if (isBackgroundMode) { startBackgroundWorker(); return; }
   createTray();
   createWindow();
+  startBackgroundWorker();
   app.on('activate', showWindow);
 });
 app.on('before-quit', () => { quitting = true; });
