@@ -11,6 +11,7 @@ import com.pillu.repo.TaskRepository;
 import com.pillu.repo.PlannerNoteRepository;
 import com.pillu.repo.PushSubscriptionRepository;
 import com.pillu.repo.ReminderRepository;
+import com.pillu.repo.CompanionRepository;
 import nl.martijndwars.webpush.Notification;
 import nl.martijndwars.webpush.PushService;
 import org.springframework.beans.factory.annotation.Value;
@@ -39,10 +40,11 @@ public class WebPushService {
     private final CalendarEventRepository events;
     private final TaskRepository tasks;
     private final PlannerNoteRepository notes;
+    private final CompanionRepository companions;
     private final ObjectMapper mapper = new ObjectMapper();
 
-    public WebPushService(PushSubscriptionRepository subscriptions, ReminderRepository reminders, CalendarEventRepository events, TaskRepository tasks, PlannerNoteRepository notes) {
-        this.subscriptions = subscriptions; this.reminders = reminders; this.events = events; this.tasks = tasks; this.notes = notes;
+    public WebPushService(PushSubscriptionRepository subscriptions, ReminderRepository reminders, CalendarEventRepository events, TaskRepository tasks, PlannerNoteRepository notes, CompanionRepository companions) {
+        this.subscriptions = subscriptions; this.reminders = reminders; this.events = events; this.tasks = tasks; this.notes = notes; this.companions = companions;
     }
 
     public boolean configured() {
@@ -63,7 +65,7 @@ public class WebPushService {
         try {
             PushService push = new PushService(publicKey, privateKey, subject);
             String payload = mapper.writeValueAsString(Map.of(
-                "title", title, "body", body, "tag", tag, "url", "/"
+                "title", title, "body", body, "tag", tag, "url", "/", "voiceMessage", body
             ));
             for (PushSubscription sub : subscriptions.findAll()) {
                 attempted++;
@@ -93,7 +95,10 @@ public class WebPushService {
         List<Reminder> due = reminders.findByEnabledTrueAndNotifiedFalseAndCompletedFalseAndRemindAtLessThanEqual(Instant.now());
         for (Reminder reminder : due) {
             String reminderBody = reminder.getVoiceMessage() == null || reminder.getVoiceMessage().isBlank() ? reminder.getTitle() : reminder.getVoiceMessage();
-            Map<String, Object> result = sendToAll("Pillu AI reminder 🐾", reminderBody, "reminder-" + reminder.getId());
+            CompanionProfile companion = activeCompanion();
+            if (companion != null) reminderBody = companion.getName() + ": " + reminderBody;
+            String reminderTitle = companion == null ? "Pillu AI reminder 🐾" : companion.getName() + " · Reminder 🔔";
+            Map<String, Object> result = sendToAll(reminderTitle, reminderBody, "reminder-" + reminder.getId());
             if (Boolean.TRUE.equals(result.get("configured")) && ((Number) result.get("delivered")).intValue() > 0) {
                 reminder.setLastTriggeredAt(reminder.getRemindAt());
                 String repeat = reminder.getRepeatType() == null ? "NONE" : reminder.getRepeatType().toUpperCase(Locale.ROOT);
@@ -129,7 +134,7 @@ public class WebPushService {
             Instant due = event.getStartsAt();
             if (due.isAfter(now)) continue;
             if (due.isBefore(staleBefore)) { event.setNotified(true); events.save(event); continue; }
-            Map<String,Object> sent = sendToAll("Pillu AI · Calendar event 📅", event.getTitle(), "event-" + event.getId());
+            Map<String,Object> sent = sendToAll(companionTitle("Calendar event 📅"), companionMessage("Tumhara event ‘" + event.getTitle() + "’ shuru ho raha hai."), "event-" + event.getId());
             if (delivered(sent)) { event.setNotified(true); events.save(event); }
         }
         for (Task task : tasks.findAll()) {
@@ -137,7 +142,7 @@ public class WebPushService {
             Instant due = task.getDueDate().atTime(9,0).atZone(zone).toInstant();
             if (due.isAfter(now)) continue;
             if (due.isBefore(staleBefore)) { task.setNotified(true); tasks.save(task); continue; }
-            Map<String,Object> sent = sendToAll("Pillu AI · Task due ✅", task.getTitle(), "task-" + task.getId());
+            Map<String,Object> sent = sendToAll(companionTitle("Task due ✅"), companionMessage("Tumhara task ‘" + task.getTitle() + "’ aaj due hai. Chalo, ise complete karte hain!"), "task-" + task.getId());
             if (delivered(sent)) { task.setNotified(true); tasks.save(task); }
         }
         for (PlannerNote note : notes.findAll()) {
@@ -145,7 +150,7 @@ public class WebPushService {
             Instant due = note.getReminderAt();
             if (due.isAfter(now)) continue;
             if (due.isBefore(staleBefore)) { note.setNotified(true); notes.save(note); continue; }
-            Map<String,Object> sent = sendToAll("Pillu AI · Note reminder 📝", note.getTitle(), "note-" + note.getId());
+            Map<String,Object> sent = sendToAll(companionTitle("Note reminder 📝"), companionMessage("Tumhari note yaad dilane aayi hoon: " + note.getTitle()), "note-" + note.getId());
             if (delivered(sent)) { note.setNotified(true); notes.save(note); }
         }
     }
@@ -167,8 +172,22 @@ public class WebPushService {
             case 21 -> "Good Night! Aaj ke liye itna kaafi hai. Sweet dreams. 🌙";
             default -> null;
         };
-        if (greeting != null) sendToAll("Pillu AI 🐾", greeting, "greeting-" + now.toLocalDate() + "-" + hour);
+        if (greeting != null) {
+            CompanionProfile companion = activeCompanion();
+            String title = companion == null ? "Pillu AI 🐾" : companion.getName() + " 💫";
+            String body = companion == null ? greeting : switch (hour) {
+                case 8 -> "Good morning, Arpit! Utho, aaj ek naya din tumhara intezar kar raha hai. Main " + companion.getName() + " tumhare saath hoon. ☀️";
+                case 12 -> "Arpit, thoda break le lo aur paani pi lena. — " + companion.getName() + " 🌸";
+                case 17 -> "Arpit, aaj ka din kaisa raha? Main sun rahi hoon. — " + companion.getName() + " 🌆";
+                default -> "Ab rest karo, Arpit. Kal phir milenge. Good night — " + companion.getName() + " 🌙";
+            };
+            sendToAll(title, body, "greeting-" + now.toLocalDate() + "-" + hour);
+        }
     }
+
+    private CompanionProfile activeCompanion() { return companions.findById(1L).orElse(null); }
+    private String companionTitle(String fallback) { CompanionProfile c = activeCompanion(); return c == null ? "Pillu AI · " + fallback : c.getName() + " · " + fallback; }
+    private String companionMessage(String message) { CompanionProfile c = activeCompanion(); return c == null ? message : c.getName() + ": " + message; }
 
     public Map<String, Object> sendTest() {
         return sendToAll("Pillu AI test notification 🐾", "Arpit, background push notification successfully reach hui!", "pillu-test-" + System.currentTimeMillis());
