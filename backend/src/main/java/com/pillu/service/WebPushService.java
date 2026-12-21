@@ -84,11 +84,12 @@ public class WebPushService {
         if (!configured() || subscriptions.count() == 0) return;
         List<Reminder> due = reminders.findByEnabledTrueAndNotifiedFalseAndCompletedFalseAndRemindAtLessThanEqual(Instant.now());
         for (Reminder reminder : due) {
-            Map<String, Object> result = sendToAll("Pillu AI reminder 🐾", reminder.getTitle(), "reminder-" + reminder.getId());
+            String reminderBody = reminder.getVoiceMessage() == null || reminder.getVoiceMessage().isBlank() ? reminder.getTitle() : reminder.getVoiceMessage();
+            Map<String, Object> result = sendToAll("Pillu AI reminder 🐾", reminderBody, "reminder-" + reminder.getId());
             if (Boolean.TRUE.equals(result.get("configured")) && ((Number) result.get("delivered")).intValue() > 0) {
                 String repeat = reminder.getRepeatType() == null ? "NONE" : reminder.getRepeatType().toUpperCase(Locale.ROOT);
-                if ("DAILY".equals(repeat) || "WEEKLY".equals(repeat)) {
-                    Duration interval = "DAILY".equals(repeat) ? Duration.ofDays(1) : Duration.ofDays(7);
+                if ("HOURLY".equals(repeat) || "DAILY".equals(repeat) || "WEEKLY".equals(repeat)) {
+                    Duration interval = "HOURLY".equals(repeat) ? Duration.ofHours(1) : ("DAILY".equals(repeat) ? Duration.ofDays(1) : Duration.ofDays(7));
                     Instant next = reminder.getRemindAt().plus(interval);
                     Instant now = Instant.now();
                     while (!next.isAfter(now)) next = next.plus(interval);
