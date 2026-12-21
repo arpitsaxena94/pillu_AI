@@ -171,11 +171,11 @@ export default function App(){
    if(editingId)await cancelNativeReminder(editingId);
    if(saved?.id&&saved.enabled!==false)await scheduleNativeReminder(saved.title||title,due,saved.id,remVoice.trim(),voiceOn,nativeRingtoneUri,remRepeat);
    R(current=>sortReminders(editingId?current.map(x=>x.id===saved.id?saved:x).filter(Boolean):[...current,saved]));
-   RT('');RA('');RR('NONE');RV('');ERI(null);
+   RT('');RA('');RR('NONE');RV('');PRL('');ERI(null);
    N(editingId?'Reminder updated!':'Reminder saved!');
   }catch(err){N('Reminder save nahi hua: '+(err.message||'Server error'));}
  }
- function editReminder(r){ERI(r.id);RT(r.title);RA(toLocalDateTimeValue(r.remindAt));RR(r.repeatType||'NONE');RV(r.voiceMessage||'');}
+ function editReminder(r){ERI(r.id);RT(r.title);RA(toLocalDateTimeValue(r.remindAt));RR(r.repeatType||'NONE');RV(r.voiceMessage||'');PRL(r.linkedType&&r.linkedId?r.linkedType+':'+r.linkedId:'');}
  async function toggleReminder(r){
   const enabled=r.enabled===false;
   try{
