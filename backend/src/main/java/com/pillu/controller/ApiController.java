@@ -12,8 +12,8 @@ import java.util.*;
 @RestController @RequestMapping("/api")
 public class ApiController {
  private final ReminderRepository reminders; private final TaskRepository tasks;
- private final ChatRepository chats; private final CalendarEventRepository events; private final AiMemoryRepository memories; private final PlannerNoteRepository plannerNotes; private final PushSubscriptionRepository pushSubscriptions; private final AiService ai; private final WebPushService webPush;
- public ApiController(ReminderRepository r,TaskRepository t,ChatRepository c,CalendarEventRepository e,AiMemoryRepository m,PlannerNoteRepository pn,PushSubscriptionRepository ps,AiService a,WebPushService wp){reminders=r;tasks=t;chats=c;events=e;memories=m;plannerNotes=pn;pushSubscriptions=ps;ai=a;webPush=wp;}
+ private final ChatRepository chats; private final CalendarEventRepository events; private final AiMemoryRepository memories; private final PlannerNoteRepository plannerNotes; private final PushSubscriptionRepository pushSubscriptions; private final CompanionRepository companions; private final AiService ai; private final WebPushService webPush;
+ public ApiController(ReminderRepository r,TaskRepository t,ChatRepository c,CalendarEventRepository e,AiMemoryRepository m,PlannerNoteRepository pn,PushSubscriptionRepository ps,CompanionRepository cp,AiService a,WebPushService wp){reminders=r;tasks=t;chats=c;events=e;memories=m;plannerNotes=pn;pushSubscriptions=ps;companions=cp;ai=a;webPush=wp;}
  @GetMapping("/health") public Map<String,String> health(){return Map.of("status","ok","app","Pillu AI");}
  @GetMapping("/reminders") public List<Reminder> reminders(){return reminders.findAllByOrderByRemindAtAsc();}
  @PostMapping("/reminders") @ResponseStatus(HttpStatus.CREATED) public Reminder addReminder(@RequestBody Map<String,String>b){
@@ -85,6 +85,15 @@ public class ApiController {
  }
  @DeleteMapping("/memories/{id}") public void deleteMemory(@PathVariable Long id){memories.deleteById(id);}
 
+ @GetMapping("/companion") public CompanionProfile companion(){return companions.findById(1L).orElse(null);}
+ @PutMapping("/companion") public CompanionProfile saveCompanion(@RequestBody Map<String,String>b){
+  String name=b.getOrDefault("name","").trim();if(name.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Companion name required");
+  CompanionProfile p=companions.findById(1L).orElseGet(CompanionProfile::new);p.setId(1L);p.setName(name.substring(0,Math.min(160,name.length())));
+  p.setRole(limit(b.get("role"),160));p.setPersonality(limit(b.get("personality"),2000));p.setBio(limit(b.get("bio"),2000));p.setTraits(limit(b.get("traits"),2000));p.setQuirks(limit(b.get("quirks"),2000));p.setBackstory(limit(b.get("backstory"),2000));p.setImageUrl(limit(b.get("imageUrl"),1000));p.setSourceSession(limit(b.get("sourceSession"),200));p.setSourceCharacterId(limit(b.get("sourceCharacterId"),40));
+  String voice=b.getOrDefault("voiceStyle","anime-girl");p.setVoiceStyle("anime-boy".equals(voice)?"anime-boy":"anime-girl");return companions.save(p);
+ }
+ @DeleteMapping("/companion") public void clearCompanion(){companions.deleteById(1L);}
+ private String limit(String value,int max){if(value==null)return "";String s=value.trim();return s.substring(0,Math.min(max,s.length()));}
  @GetMapping("/push/status") public Map<String,Object> pushStatus(){return webPush.status();}
  @GetMapping("/push/public-key") public Map<String,String> pushPublicKey(){return Map.of("publicKey",webPush.publicKey());}
  @PostMapping("/push/test") public Map<String,Object> testPush(){return webPush.sendTest();}
