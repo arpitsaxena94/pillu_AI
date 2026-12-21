@@ -54,3 +54,39 @@
 .ringtone-preview{display:block;width:100%;margin:10px 0}
 .bluetooth-card{border-color:#d5e5fb;background:linear-gradient(135deg,#fff,#f3f8ff)}
 @media(max-width:700px){.notification-grid{grid-template-columns:1fr}.notification-heading{flex-direction:column}.notification-heading h2{font-size:23px}.permission-pill{align-self:flex-start}.notification-grid .card button{max-width:100%}}
+
+
+/* Modern planner cards, touch-friendly controls and responsive ergonomics */
+.planner-columns{align-items:start;gap:18px}
+.planner-data-card{position:relative;overflow:hidden;border:1px solid #e5ebf5;border-radius:20px;background:linear-gradient(155deg,#fff 0%,#fbfdff 100%);box-shadow:0 10px 28px rgba(25,55,95,.055);padding:20px;transition:transform .18s ease,box-shadow .18s ease}
+.planner-data-card:hover{box-shadow:0 14px 32px rgba(25,55,95,.09);transform:translateY(-2px)}
+.planner-data-card:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#76a8e8}
+.tasks-card:before{background:#4e9a78}.reminders-card:before{background:#e7ad4d}.calendar-card:before{background:#6c8fe0}.notes-card:before{background:#a58ad9}
+.planner-data-card .line{gap:8px;flex-wrap:wrap;padding:13px 0}
+.planner-data-card .line>span{min-width:110px;overflow-wrap:anywhere}
+.planner-data-card .line>button:not(.check):not(.del),.planner-data-card .row-actions button{min-height:38px;border:1px solid #dce6f5;background:#f6f9ff;color:#315f9b;border-radius:10px;padding:8px 11px;font:800 12px Nunito;cursor:pointer}
+.planner-data-card .line .del{width:38px;height:38px}
+.planner-data-card .check{min-width:38px;min-height:38px}
+.planner-create{border:1px solid #dce8f8;border-radius:22px;background:linear-gradient(145deg,#fff,#f7faff);box-shadow:0 12px 30px rgba(30,72,125,.07)}
+.planner-tabs button{min-height:42px;padding:10px 16px}
+.planner-create .form input,.planner-create .form select,.planner-create .form textarea{min-height:44px;border-radius:12px;background:#fff}
+.planner-note{padding:15px 0}.planner-note b{font-size:14px;color:#233e68}.planner-note p{line-height:1.6}
+.planner-stats>div{min-height:82px;display:flex;flex-direction:column;justify-content:center}
+.voice-style-card{grid-column:1/-1;background:linear-gradient(135deg,#fff8fc,#f2f7ff);border-color:#e8dff3}
+.voice-style-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.voice-choice{min-height:82px;text-align:left;border:1px solid #dce5f3;border-radius:15px;background:#fff;padding:14px;color:#314e79;font:900 15px Nunito;cursor:pointer;transition:.18s ease}
+.voice-choice small{display:block;margin-top:5px;color:#8494ad;font-size:11px;font-weight:700}
+.voice-choice.selected{border-color:#8a9fe0;background:linear-gradient(135deg,#f1edff,#fff1f7);box-shadow:0 0 0 3px #a99bdf20}
+.voice-choice:hover{transform:translateY(-1px)}
+button,input,select,textarea{touch-action:manipulation}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #83b5f4;outline-offset:2px}
+@media(max-width:700px){
+ .planner-columns{gap:12px}.planner-data-card{padding:16px;border-radius:17px}
+ .planner-data-card .line{align-items:flex-start}.planner-data-card .line>span{flex-basis:100%;min-width:0}
+ .planner-data-card .line>button:not(.check):not(.del){flex:1;min-height:42px}
+ .planner-data-card .line .del{width:42px;height:42px}
+ .planner-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.planner-tabs button{min-height:46px}
+ .planner-stats>div{padding:12px;min-height:76px}.voice-style-options{grid-template-columns:1fr}
+ .voice-choice{min-height:72px}.notification-grid .card{padding:17px}.notification-grid .card button{min-height:42px}
+}
+@media(prefers-reduced-motion:reduce){.planner-data-card,.voice-choice{transition:none}.planner-data-card:hover,.voice-choice:hover{transform:none}}
