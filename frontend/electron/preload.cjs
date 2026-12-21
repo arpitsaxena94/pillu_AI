@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld('pilluDesktop', {
   platform: 'windows',
   notificationsSupported: () => ipcRenderer.invoke('pillu:notifications-supported'),
   showNotification: (title, body) => ipcRenderer.invoke('pillu:show-notification', { title, body }),
+  testVoice: (text, voiceStyle) => ipcRenderer.invoke('pillu:test-voice', { text, voiceStyle }),
+  testAlert: (payload) => ipcRenderer.invoke('pillu:test-alert', payload),
   showWindow: () => ipcRenderer.send('pillu:show-window'),
   saveAccount: (username, password) => ipcRenderer.invoke('pillu:save-account', { username, password }),
   clearAccount: () => ipcRenderer.invoke('pillu:clear-account'),
