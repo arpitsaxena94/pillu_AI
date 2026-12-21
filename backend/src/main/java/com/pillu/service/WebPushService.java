@@ -65,8 +65,11 @@ public class WebPushService {
         if (!configured()) return Map.of("configured", false, "attempted", 0, "delivered", 0, "failed", 0);
         try {
             PushService push = new PushService(publicKey, privateKey, subject);
+            CompanionProfile companion = activeCompanion();
+            String icon = companion != null && companion.getImageUrl() != null && !companion.getImageUrl().isBlank()
+                ? companion.getImageUrl() : "/pillu-192.png";
             String payload = mapper.writeValueAsString(Map.of(
-                "title", title, "body", body, "tag", tag, "url", "/", "voiceMessage", body
+                "title", title, "body", body, "tag", tag, "url", "/", "voiceMessage", body, "icon", icon
             ));
             for (PushSubscription sub : subscriptions.findAll()) {
                 attempted++;
