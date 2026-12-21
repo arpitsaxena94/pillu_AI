@@ -12,14 +12,19 @@ import './style.css';
 const API=import.meta.env.VITE_API_BASE_URL||'';
 async function api(path,opts={}){const r=await fetch(API+path,{...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}});const body=await r.text();if(!r.ok)throw Error(body||('HTTP '+r.status));if(r.status===204||!body.trim())return null;try{return JSON.parse(body);}catch{throw Error('Server returned invalid JSON (HTTP '+r.status+').');}}
 function say(text){
- if(!('speechSynthesis'in window))return;
- speechSynthesis.cancel();
+ if(!('speechSynthesis'in window)||!text)return;
+ const synth=window.speechSynthesis;
+ synth.cancel();
  const style=localStorage.getItem('pillu-voice-style')||'anime-girl',girl=style==='anime-girl';
- const u=new SpeechSynthesisUtterance(text);u.lang='hi-IN';u.pitch=girl?1.32:.82;u.rate=girl?1.02:.94;
- const voices=speechSynthesis.getVoices(),genderPattern=girl?/female|woman|girl|zira|heera|samantha|lekha|kalpana/i:/male|man|boy|david|ravi|hemant|madhur/i;
- const hindi=voices.filter(x=>/^hi([-_]|$)/i.test(x.lang)||/hindi|हिन्दी/i.test(x.name));
- u.voice=hindi.find(x=>genderPattern.test(x.name))||hindi[0]||voices.find(x=>genderPattern.test(x.name))||voices.find(x=>/^en-IN/i.test(x.lang))||null;
- speechSynthesis.speak(u);
+ const speak=()=>{
+  const u=new SpeechSynthesisUtterance(String(text));u.lang='hi-IN';u.pitch=girl?1.32:.82;u.rate=girl?1.02:.94;
+  const voices=synth.getVoices(),genderPattern=girl?/female|woman|girl|zira|heera|samantha|lekha|kalpana/i:/male|man|boy|david|ravi|hemant|madhur/i;
+  const hindi=voices.filter(x=>/^hi([-_]|$)/i.test(x.lang)||/hindi|हिन्दी/i.test(x.name));
+  u.voice=hindi.find(x=>genderPattern.test(x.name))||hindi[0]||voices.find(x=>genderPattern.test(x.name))||voices.find(x=>/^en-IN/i.test(x.lang))||null;
+  synth.speak(u);
+ };
+ if(synth.getVoices().length)speak();
+ else {let done=false;const ready=()=>{if(done)return;done=true;synth.removeEventListener?.('voiceschanged',ready);speak();};synth.addEventListener?.('voiceschanged',ready,{once:true});window.setTimeout(ready,900);}
 }
 const pad=n=>String(n).padStart(2,'0');
 const toLocalDateTimeValue=value=>{const d=new Date(value);if(Number.isNaN(d.getTime()))return '';return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;};
@@ -46,6 +51,7 @@ export default function App(){
   else N('Chrome menu (⋮) → Install app ya Add to Home screen select karein.');
  }
  const recognitionRef=useRef(null),continuousRef=useRef(false);
+ const firedReminderIds=useRef(new Set());
  const [tab,S]=useState('home'),[events,E]=useState([]),[reminders,R]=useState([]),[tasks,T]=useState([]),[messages,M]=useState([]),[input,I]=useState(''),[busy,B]=useState(false),[refreshing,REFRESHING]=useState(false),[notice,N]=useState(''),[month,SM]=useState(new Date()),[eventTitle,ET]=useState(''),[eventAt,EA]=useState(''),[eventCat,EC]=useState('Personal'),[remTitle,RT]=useState(''),[remAt,RA]=useState(''),[taskTitle,TT]=useState(''),[note,NOTE]=useState(localStorage.getItem('pillu-note')||''),[voiceOn,VO]=useState(true),[voiceStyle,VSTYLE]=useState(localStorage.getItem('pillu-voice-style')||'anime-girl'),[notifPermission,NP]=useState(('Notification'in window)?Notification.permission:'unsupported'),[pushStatus,PS]=useState({configured:false,subscriptions:0}),[memories,MM]=useState([]),[memoryText,MT]=useState(''),[plannerNotes,PN]=useState([]),[plannerNoteTitle,PNT]=useState(''),[plannerNoteContent,PNC]=useState(''),[plannerNoteEdit,PNE]=useState(null),[plannerNoteLink,PNL]=useState(''),[plannerReminderLink,PRL]=useState(''),[plannerKind,PK]=useState('task'),[editTaskId,ETI]=useState(null),[editEventId,EEI]=useState(null);
  const [editReminderId,ERI]=useState(null),[remRepeat,RR]=useState('NONE'),[remVoice,RV]=useState(''),[ringtone,RTONE]=useState('chime'),[ringtoneUrl,RURL]=useState(''),[nativeRingtoneUri,NRU]=useState(''),[nativeRingtoneName,NRN]=useState(''),[soundOn,SO]=useState(true),[bluetoothOnly,BTO]=useState(false),[bluetoothDevice,BTD]=useState(null),[bluetoothConnected,BTC]=useState(false);
  const now=new Date(), todayKey=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
@@ -63,6 +69,41 @@ export default function App(){
   return()=>{window.removeEventListener('beforeinstallprompt',onPrompt);window.removeEventListener('appinstalled',onInstalled);};
  },[]);
  useEffect(()=>{if(!('serviceWorker'in navigator))return;const handler=e=>{if(e.data?.type==='PILLU_PUSH'&&voiceOn&&(!bluetoothOnly||bluetoothConnected)&&document.visibilityState==='visible'){say(e.data.voiceMessage||e.data.body||'Pillu has a new update.');}};navigator.serviceWorker.addEventListener('message',handler);return()=>navigator.serviceWorker.removeEventListener('message',handler);},[voiceOn,bluetoothOnly,bluetoothConnected]);
+ useEffect(()=>{
+  if(Capacitor.isNativePlatform())return;
+  const checkDue=async()=>{
+   if(document.visibilityState!=='visible')return;
+   const nowMs=Date.now();
+   const due=reminders.filter(r=>r.enabled!==false&&!r.completed&&r.remindAt&&new Date(r.remindAt).getTime()<=nowMs&&!firedReminderIds.current.has(String(r.id)));
+   for(const r of due){
+    const id=String(r.id);firedReminderIds.current.add(id);
+    const message=(r.voiceMessage||'').trim()||('Reminder: '+r.title);
+    try{
+     if('Notification'in window&&Notification.permission==='granted'){
+      if('serviceWorker'in navigator){const reg=await navigator.serviceWorker.ready;await reg.showNotification('Pillu Reminder 🔔',{body:r.title,icon:'/pillu-icon.svg',tag:'pillu-reminder-'+id,data:{url:'/'}});}
+      else new Notification('Pillu Reminder 🔔',{body:r.title,icon:'/pillu-icon.svg'});
+     }
+    }catch(err){console.warn('Reminder notification failed:',err);}
+    if(!bluetoothOnly||bluetoothConnected){
+     if(soundOn){
+      try{if(ringtoneUrl){const audio=new Audio(ringtoneUrl);await audio.play();}else{const C=window.AudioContext||window.webkitAudioContext;if(C){const ctx=new C(),osc=ctx.createOscillator(),gain=ctx.createGain();osc.connect(gain);gain.connect(ctx.destination);osc.frequency.value=880;gain.gain.value=.07;osc.start();osc.stop(ctx.currentTime+.24);osc.onended=()=>ctx.close();}}}catch(err){console.warn('Reminder sound failed:',err);}
+     }
+     if(voiceOn)say(message);
+    }
+    try{
+     const repeat=(r.repeatType||'NONE').toUpperCase();
+     if(repeat==='HOURLY'||repeat==='DAILY'||repeat==='WEEKLY'){
+      const next=new Date(r.remindAt);next.setTime(next.getTime()+(repeat==='HOURLY'?3600000:repeat==='DAILY'?86400000:604800000));
+      await api('/api/reminders/'+r.id,{method:'PUT',body:JSON.stringify({title:r.title,remindAt:next.toISOString(),repeatType:repeat,voiceMessage:r.voiceMessage||'',linkedType:r.linkedType||'',linkedId:r.linkedId||''})});
+     }else await api('/api/reminders/'+r.id+'/complete',{method:'PATCH'});
+     await load({silent:true});
+    }catch(err){console.warn('Reminder completion/reschedule failed:',err);N('Reminder baj gaya, lekin status update nahi hua: '+(err.message||'Server error'));}
+   }
+  };
+  checkDue();
+  const timer=window.setInterval(checkDue,5000);
+  return()=>window.clearInterval(timer);
+ },[reminders,voiceOn,soundOn,ringtoneUrl,bluetoothOnly,bluetoothConnected]);
 
 
  async function send(text=input){
