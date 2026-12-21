@@ -162,3 +162,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .calendar-card .calgrid button.today.selected-date{background:#174f91;color:#fff;outline-color:#8bb8ed}
 .calendar-card .calgrid button:focus-visible{outline:3px solid #4f91df;outline-offset:2px}
 .calendar-card .calgrid button i{pointer-events:none}
+
+/* Snooze and completion controls */
+.snooze-select{min-height:36px;max-width:105px;padding:6px 8px;border:1px solid #d7e4f5;border-radius:10px;background:#f4f8ff;color:#315f99;font:800 11px Nunito;cursor:pointer;outline:none}
+.snooze-select:focus{border-color:#6c9ee0;box-shadow:0 0 0 3px #6c9ee022}
+.planner-data-card .line>button.done-action{background:#e9f8ef;border:1px solid #ccebd8;color:#28764b;border-radius:9px;min-height:36px;padding:7px 10px;font:900 11px Nunito;cursor:pointer}
+.planner-data-card .line>button.done-action:hover{background:#d9f2e3}
+@media(max-width:600px){.snooze-select{flex:1;max-width:none;min-width:90px}.planner-data-card .line>button{min-height:40px}}
