@@ -416,7 +416,7 @@ export default function App(){
  async function syncDreamoriaCompanion(){
   const character=dreamoriaCharacters.find(item=>String(item.characterId)===String(selectedDreamoriaCharacter));if(!character){N('Pehle Dreamoria ka character select karein.');return;}
   let base=dreamoriaUrl.trim();while(base.endsWith('/'))base=base.slice(0,-1);let imageUrl=character.image||'';if(imageUrl&&!imageUrl.startsWith('http://')&&!imageUrl.startsWith('https://')){try{imageUrl=new URL(imageUrl,base).href;}catch{}}
-  const voiceStyle=/male|boy|man/i.test(String(character.gender||''))?'anime-boy':'anime-girl';
+  const voiceStyle=['male','boy','man'].includes(String(character.gender||'').toLowerCase())?'anime-boy':'anime-girl';
   try{const saved=await api('/api/companion',{method:'PUT',body:JSON.stringify({...character,imageUrl,voiceStyle,sourceSession:character.sessionTitle||''})});setActiveCompanion(saved);VSTYLE(voiceStyle);localStorage.setItem('pillu-voice-style',voiceStyle);localStorage.setItem('pillu-companion',JSON.stringify(saved));N(character.name+' ab Pillu AI companion hai! 🌸');}catch(error){N('Companion sync failed: '+error.message);}
  }
  const nav=[['home',Home,'Dashboard'],['planner',CalendarDays,'Planner'],['chat',MessageCircle,'Chat with Pillu'],['utility',Wrench,'Utility Hub'],['memory',Brain,'AI Memory'],['settings',Settings,'Settings']];
