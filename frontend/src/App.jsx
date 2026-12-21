@@ -300,7 +300,7 @@ export default function App(){
   function editTask(task){ETI(task.id);TT(task.title||'');PK('task');window.scrollTo({top:0,behavior:'smooth'});}
   async function deleteTask(id){if(!window.confirm('Delete this task?'))return;try{await api('/api/tasks/'+id,{method:'DELETE'});if(editTaskId===id){ETI(null);TT('');}await load({silent:true});N('Task deleted.');}catch(err){N('Task delete failed: '+(err.message||'Server error'));}}
  const monthStart=new Date(month.getFullYear(),month.getMonth(),1), days=new Date(month.getFullYear(),month.getMonth()+1,0).getDate(), offset=monthStart.getDay();
- const eventDays=useMemo(()=>new Set(events.map(x=>new Date(x.startsAt).toDateString())),[events]);
+ const eventDays=useMemo(()=>new Set([...events.map(x=>new Date(x.startsAt).toDateString()),...tasks.filter(x=>x.dueDate).map(x=>new Date(x.dueDate).toDateString()),...reminders.map(x=>new Date(x.remindAt).toDateString()),...plannerNotes.map(x=>new Date(x.createdAt).toDateString())]),[events,tasks,reminders,plannerNotes]);
  const dateKey=value=>{if(!value)return '';const raw=String(value);if(/^\\d{4}-\\d{2}-\\d{2}$/.test(raw))return raw;const d=new Date(value);if(Number.isNaN(d.getTime()))return '';return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());};
  const sortedTasks=[...tasks].sort((a,b)=>(dateKey(a.dueDate||a.createdAt)||'9999-12-31').localeCompare(dateKey(b.dueDate||b.createdAt)||'9999-12-31'));
  const sortedEvents=[...events].sort((a,b)=>new Date(a.startsAt)-new Date(b.startsAt));
