@@ -46,14 +46,18 @@ public class PlannerDemoDataSeeder implements CommandLineRunner {
     }
 
     /**
-     * Removes the old fictional daily filler events. Only named calendar events
-     * and real-world observances should occupy the festival calendar.
+     * Removes obsolete generic filler rows so the calendar shows named festival entries.
      */
     private void removeFictionalFestivalFillers() {
         List<CalendarEvent> oldFillers = events.findAll().stream()
-            .filter(e -> e.getTitle() != null && e.getTitle().startsWith("DEMO FICTIONAL —")
-                || e.getCategory() != null && e.getCategory().equalsIgnoreCase("Fictional Demo Festival"))
-            .toList();
+            .filter(e -> {
+                String title = e.getTitle() == null ? "" : e.getTitle();
+                String category = e.getCategory() == null ? "" : e.getCategory();
+                return title.startsWith("DEMO FICTIONAL —")
+                    || title.startsWith("Daily Festival Demo ·")
+                    || category.equalsIgnoreCase("Fictional Demo Festival")
+                    || category.equalsIgnoreCase("Daily Festival · Demo");
+            }).toList();
         if (!oldFillers.isEmpty()) events.deleteAll(oldFillers);
     }
 
@@ -123,26 +127,67 @@ public class PlannerDemoDataSeeder implements CommandLineRunner {
             }
         }
 
-        // One clearly-labelled dummy calendar entry on every date from 2026 through 2030.
-        // These sample entries are separate from named real-world festivals and fill every day.
-        Set<LocalDate> demoDates = new HashSet<>();
+        // A named, clearly fictional world-culture festival for every date, 2026–2030.
+        // These are creative demo events, not claims about real-world holidays.
+        List<WorldFestival> worldFestivals = List.of(
+            new WorldFestival("Lanterns of a Thousand Dreams", "East Asia", "A glowing evening of handmade lanterns, wishes and family stories."),
+            new WorldFestival("Festival of Floating Gardens", "Southeast Asia", "A celebration of rivers, water gardens, flowers and gentle boat parades."),
+            new WorldFestival("Golden Harvest Carnival", "South Asia", "A joyful harvest gathering with folk music, seasonal food and dancing."),
+            new WorldFestival("Desert Star Celebration", "North Africa", "An imagined night market beneath the stars with music, crafts and storytelling."),
+            new WorldFestival("Festival of Painted Skies", "South America", "A colourful community celebration of kites, art and open-air performances."),
+            new WorldFestival("Aurora Lights Festival", "Nordic Countries", "A winter-inspired gathering of light installations, music and warm food."),
+            new WorldFestival("Ocean of Blue Festival", "Oceania", "A coastal celebration of the sea, conservation, sailing and island culture."),
+            new WorldFestival("Moonflower Nights", "Middle East", "An evening celebration of poetry, fragrant gardens, coffee and music."),
+            new WorldFestival("Rainbow Streets Carnival", "Caribbean", "A lively street festival with costumes, rhythm, dance and shared food."),
+            new WorldFestival("Heritage Drum Festival", "West Africa", "A fictional celebration of percussion, oral history, craft and community."),
+            new WorldFestival("Festival of a Hundred Flavours", "Global", "A friendly international food fair featuring recipes from many cultures."),
+            new WorldFestival("World Storytelling Daydream", "Global", "A gathering for folktales, legends, theatre and stories passed between generations."),
+            new WorldFestival("Blooming Earth Festival", "Europe", "A spring-inspired celebration of gardens, flowers and local makers."),
+            new WorldFestival("Festival of Paper Wonders", "Japan-inspired · Global", "An imaginative showcase of origami, paper art, books and creativity."),
+            new WorldFestival("Silk Road Music Gathering", "Central Asia", "A fictional cross-cultural music celebration inspired by historic trade routes."),
+            new WorldFestival("Candlelight of Kindness", "Global", "A community evening devoted to gratitude, friendship and small acts of kindness."),
+            new WorldFestival("Festival of Sacred Rivers", "Global", "An environmental and cultural gathering celebrating rivers and clean water."),
+            new WorldFestival("Mountain Echoes Festival", "Himalayan Region", "A celebration of mountain music, crafts, local cuisine and nature."),
+            new WorldFestival("Spice Route Celebration", "Indian Ocean", "A colourful food and craft festival inspired by the meeting of coastal cultures."),
+            new WorldFestival("Festival of New Beginnings", "Global", "A hopeful celebration of fresh starts, resolutions and community projects."),
+            new WorldFestival("Firefly Garden Festival", "Southeast Asia", "A magical evening of garden lights, ecology walks and outdoor performances."),
+            new WorldFestival("World Friendship Parade", "Global", "A fictional parade celebrating friendship, cultural exchange and togetherness."),
+            new WorldFestival("Festival of Silver Waves", "Mediterranean", "A coastal arts gathering with music, sailing stories and seafood traditions."),
+            new WorldFestival("Harvest Moon Feast", "East Asia", "A moonlit gathering with seasonal dishes, family games and poetry."),
+            new WorldFestival("Festival of Bright Ideas", "Global", "A playful celebration of inventions, learning, science and imagination."),
+            new WorldFestival("African Art & Rhythm Fair", "Africa", "A fictional showcase of visual art, dance, textiles and live rhythm."),
+            new WorldFestival("Festival of Warm Welcomes", "Global", "A community celebration of hospitality, shared meals and new neighbours."),
+            new WorldFestival("Coral Garden Celebration", "Oceania", "An ocean-themed festival highlighting reefs, marine life and island creativity."),
+            new WorldFestival("Festival of Golden Leaves", "East Asia", "An autumn-inspired gathering of poetry, tea, crafts and changing leaves."),
+            new WorldFestival("Starlight Music Picnic", "Global", "An open-air evening of acoustic music, local food and sky watching."),
+            new WorldFestival("Festival of Living Traditions", "Global", "A fictional cultural fair celebrating traditional crafts, clothing and dance."),
+            new WorldFestival("Winter Hearth Celebration", "Europe", "A cosy seasonal gathering with warm drinks, handmade gifts and music."),
+            new WorldFestival("Festival of Peaceful Horizons", "Global", "A day for reflection, inter-cultural dialogue and community service."),
+            new WorldFestival("Kite Rivers Festival", "South Asia", "A bright outdoor celebration of kites, wind, colour and friendly contests."),
+            new WorldFestival("Festival of the Blue Planet", "Global", "A creative day for ocean awareness, clean-up projects and nature workshops."),
+            new WorldFestival("Night of a Million Colours", "Latin America", "An imagined night carnival filled with murals, dance, costumes and music.")
+        );
+        Set<LocalDate> namedDemoDates = new HashSet<>();
         for (CalendarEvent e : events.findAll()) {
-            if ("Daily Festival · Demo".equalsIgnoreCase(e.getCategory()) && e.getStartsAt() != null)
-                demoDates.add(e.getStartsAt().atZone(APP_ZONE).toLocalDate());
+            if ("World Festival · Demo".equalsIgnoreCase(e.getCategory()) && e.getStartsAt() != null)
+                namedDemoDates.add(e.getStartsAt().atZone(APP_ZONE).toLocalDate());
         }
-        List<CalendarEvent> missingDailyEvents = new java.util.ArrayList<>();
-        for (LocalDate day = LocalDate.of(2026, 1, 1); !day.isAfter(LocalDate.of(2030, 12, 31)); day = day.plusDays(1)) {
-            if (demoDates.contains(day)) continue;
+        List<CalendarEvent> missingWorldFestivals = new java.util.ArrayList<>();
+        LocalDate firstDay = LocalDate.of(2026, 1, 1);
+        LocalDate lastDay = LocalDate.of(2030, 12, 31);
+        for (LocalDate day = firstDay; !day.isAfter(lastDay); day = day.plusDays(1)) {
+            if (namedDemoDates.contains(day)) continue;
+            WorldFestival festival = worldFestivals.get((int) (day.toEpochDay() % worldFestivals.size()));
             CalendarEvent event = new CalendarEvent();
-            event.setTitle("Daily Festival Demo · " + day.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy", java.util.Locale.ENGLISH)));
-            event.setCategory("Daily Festival · Demo");
+            event.setTitle(festival.name());
+            event.setCategory("World Festival · Demo · " + festival.region());
             event.setStartsAt(day.atTime(9, 0).atZone(APP_ZONE).toInstant());
-            event.setNotes("Daily dummy calendar event/festival entry for display and testing. This is not an official festival or public holiday.");
-            missingDailyEvents.add(event);
+            event.setNotes(festival.description() + " Fictional worldwide demo festival for calendar testing; not an official holiday.");
+            missingWorldFestivals.add(event);
         }
-        if (!missingDailyEvents.isEmpty()) {
-            events.saveAll(missingDailyEvents);
-            System.out.println("Pillu planner: seeded " + missingDailyEvents.size() + " daily demo calendar events (2026–2030).");
+        if (!missingWorldFestivals.isEmpty()) {
+            events.saveAll(missingWorldFestivals);
+            System.out.println("Pillu planner: seeded " + missingWorldFestivals.size() + " named world demo festivals (2026–2030).");
         }
     }
 
@@ -207,6 +252,7 @@ public class PlannerDemoDataSeeder implements CommandLineRunner {
     private Festival f(String title, String date, String region, String description) {
         return new Festival(title, date, region, description);
     }
+    private record WorldFestival(String name, String region, String description) {}
     private record Festival(String title, String date, String region, String description) {}
     private record DemoNote(String title, String content) {}
     private record DemoTask(String title, int daysFromToday) {}
