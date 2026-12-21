@@ -1,9 +1,9 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import { registerPlugin, Capacitor } from '@capacitor/core';
 const NativePillu = registerPlugin('PilluReminder');
-async function scheduleNativeReminder(title, remindAt, id, voiceMessage='', voiceEnabled=true, soundUri='', repeatType='NONE') {
+async function scheduleNativeReminder(title, remindAt, id, voiceMessage='', voiceEnabled=true, soundUri='', repeatType='NONE', soundEnabled=true) {
   if (!Capacitor.isNativePlatform()) return;
-  try { await NativePillu.schedule({ id:String(id||Date.now()), title, at:new Date(remindAt).getTime(), voiceMessage, voiceEnabled, soundEnabled:true, soundUri, repeatType }); }
+  try { await NativePillu.schedule({ id:String(id||Date.now()), title, at:new Date(remindAt).getTime(), voiceMessage, voiceEnabled, soundEnabled, soundUri, repeatType }); }
   catch (e) { console.warn('Native reminder scheduling failed:',e); }
 }
 async function cancelNativeReminder(id){if(Capacitor.isNativePlatform()&&id!=null){try{await NativePillu.cancel({id:String(id)});}catch(e){console.warn('Native reminder cancel failed:',e);}}}
@@ -63,7 +63,7 @@ export default function App(){
     let reply='';
     if(remember){await api('/api/memories',{method:'POST',body:JSON.stringify({content:remember[1],category:'Personal'})});reply='Bilkul! Maine ye baat apni memory mein save kar li. 🧠';}
     if(task){await api('/api/tasks',{method:'POST',body:JSON.stringify({title:task[1]})});reply='Task add kar diya! ✅';}
-    if(reminder){const date=new Date(reminder[2].replace(' ','T'));const saved=await api('/api/reminders',{method:'POST',body:JSON.stringify({title:reminder[1],remindAt:date.toISOString()})});await scheduleNativeReminder(reminder[1],date.toISOString(),saved.id,'',voiceOn,nativeRingtoneUri,'NONE');reply='Reminder save kar diya! 🔔';}
+    if(reminder){const date=new Date(reminder[2].replace(' ','T'));const saved=await api('/api/reminders',{method:'POST',body:JSON.stringify({title:reminder[1],remindAt:date.toISOString()})});await scheduleNativeReminder(reminder[1],date.toISOString(),saved.id,'',voiceOn,nativeRingtoneUri,'NONE',soundOn);reply='Reminder save kar diya! 🔔';}
     if(event){const date=new Date(event[2].replace(' ','T'));await api('/api/events',{method:'POST',body:JSON.stringify({title:event[1],startsAt:date.toISOString(),category:'Personal'})});reply='Calendar event save kar diya! 📅';}
     M(x=>[...x,{role:'assistant',content:reply}]);EX('happy');if(voiceOn)say(reply);await load();
    }catch{M(x=>[...x,{role:'assistant',content:'Action save nahi ho paya. Date/time aur backend check karo.'}]);}
@@ -151,7 +151,7 @@ export default function App(){
   const existing=new Set(reminders.map(x=>x.title));
   const pending=samples.filter(x=>!existing.has(x.title));
   if(!pending.length){N('Sample reminders pehle se added hain.');return;}
-  try{for(const item of pending){const due=new Date(nowMs+item.hours*3600000).toISOString();const saved=await api('/api/reminders',{method:'POST',body:JSON.stringify({title:item.title,remindAt:due,repeatType:item.repeatType,voiceMessage:item.voiceMessage})});if(saved?.id&&saved.enabled!==false)await scheduleNativeReminder(saved.title,due,saved.id,item.voiceMessage,voiceOn,nativeRingtoneUri,item.repeatType);}
+  try{for(const item of pending){const due=new Date(nowMs+item.hours*3600000).toISOString();const saved=await api('/api/reminders',{method:'POST',body:JSON.stringify({title:item.title,remindAt:due,repeatType:item.repeatType,voiceMessage:item.voiceMessage})});if(saved?.id&&saved.enabled!==false)await scheduleNativeReminder(saved.title,due,saved.id,item.voiceMessage,voiceOn,nativeRingtoneUri,item.repeatType,soundOn);}
    await load();N(pending.length+' sample reminders added. One check-in repeats every hour; baaki are one-time reminders.');
   }catch(err){await load({silent:true});N('Sample reminders poore add nahi hue: '+(err.message||'Server error'));}
  }
@@ -168,7 +168,7 @@ export default function App(){
     ? await api('/api/reminders/'+editingId,{method:'PUT',body:JSON.stringify(payload)})
     : await api('/api/reminders',{method:'POST',body:JSON.stringify(payload)});
    if(editingId)await cancelNativeReminder(editingId);
-   if(saved?.id&&saved.enabled!==false)await scheduleNativeReminder(saved.title||title,due,saved.id,remVoice.trim(),voiceOn,nativeRingtoneUri,remRepeat);
+   if(saved?.id&&saved.enabled!==false)await scheduleNativeReminder(saved.title||title,due,saved.id,remVoice.trim(),voiceOn,nativeRingtoneUri,remRepeat,soundOn);
    R(current=>sortReminders(editingId?current.map(x=>x.id===saved.id?saved:x).filter(Boolean):[...current,saved]));
    RT('');RA('');RR('NONE');RV('');PRL('');ERI(null);
    N(editingId?'Reminder updated!':'Reminder saved!');
@@ -180,7 +180,7 @@ export default function App(){
   try{
    const updated=await api('/api/reminders/'+r.id,{method:'PUT',body:JSON.stringify({enabled:String(enabled)})});
    R(current=>sortReminders(current.map(x=>x.id===r.id?updated:x)));
-   if(enabled)await scheduleNativeReminder(updated.title,updated.remindAt,updated.id,updated.voiceMessage||'',voiceOn,nativeRingtoneUri,updated.repeatType||'NONE');
+   if(enabled)await scheduleNativeReminder(updated.title,updated.remindAt,updated.id,updated.voiceMessage||'',voiceOn,nativeRingtoneUri,updated.repeatType||'NONE',soundOn);
    else await cancelNativeReminder(r.id);
    N(enabled?'Reminder enabled!':'Reminder paused.');
   }catch(err){N('Reminder status update nahi hua: '+(err.message||'Server error'));}
@@ -235,7 +235,7 @@ export default function App(){
  }
  async function chooseNativeRingtone(){if(!Capacitor.isNativePlatform()){N('Android app mein is button se device audio file select karein.');return;}try{const result=await NativePillu.pickRingtone();NRU(result.uri);NRN(result.name||'Custom ringtone');N('Android custom ringtone selected.');}catch(e){N('Ringtone select nahi hua: '+e.message);}}
  function chooseRingtone(e){const file=e.target.files?.[0];if(!file)return;if(ringtoneUrl)URL.revokeObjectURL(ringtoneUrl);RURL(URL.createObjectURL(file));RTONE(file.name);}
- async function addReminder(e){e.preventDefault();const due=new Date(remAt).toISOString();await api('/api/reminders',{method:'POST',body:JSON.stringify({title:remTitle,remindAt:due})});await scheduleNativeReminder(remTitle,due);RT('');RA('');if('Notification'in window&&Notification.permission==='default')Notification.requestPermission();await load();N('Reminder saved!');}
+ async function addReminder(e){e.preventDefault();const due=new Date(remAt).toISOString();await api('/api/reminders',{method:'POST',body:JSON.stringify({title:remTitle,remindAt:due})});await scheduleNativeReminder(remTitle,due,null,'',voiceOn,nativeRingtoneUri,'NONE',soundOn);RT('');RA('');if('Notification'in window&&Notification.permission==='default')Notification.requestPermission();await load();N('Reminder saved!');}
  async function addTask(e){e.preventDefault();await api('/api/tasks',{method:'POST',body:JSON.stringify({title:taskTitle})});TT('');load();}
  const monthStart=new Date(month.getFullYear(),month.getMonth(),1), days=new Date(month.getFullYear(),month.getMonth()+1,0).getDate(), offset=monthStart.getDay();
  const eventDays=useMemo(()=>new Set(events.map(x=>new Date(x.startsAt).toDateString())),[events]);
