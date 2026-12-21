@@ -1,16 +1,15 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import { Capacitor } from '@capacitor/core';
-import { LocalNotifications } from '@capacitor/local-notifications';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+const PilluReminder = registerPlugin('PilluReminder');
 const notificationIdFor = value => String(value||Date.now()).split('').reduce((n,ch)=>((n*31)+ch.charCodeAt(0))%2147483000,7);
 const NativePillu = {
- async schedule({id,title,at,voiceMessage=''}) {
-  return LocalNotifications.schedule({notifications:[{id:notificationIdFor(id),title,body:voiceMessage||title,schedule:{at:new Date(at)}}]});
- },
- async cancel({id}) { return LocalNotifications.cancel({notifications:[{id:notificationIdFor(id)}]}); },
- async requestNotificationPermission(){return LocalNotifications.requestPermissions();},
- async requestExactAlarmPermission(){try{return await LocalNotifications.checkExactNotificationSetting();}catch{return {granted:true};}},
- async test({title,voiceMessage}){return LocalNotifications.schedule({notifications:[{id:2147483000,title,body:voiceMessage||title,schedule:{at:new Date(Date.now()+1000)}}]});},
- async pickRingtone(){throw new Error('Custom ringtone picker abhi Android build mein available nahi hai. Android notification sound use hoga.');}
+ async schedule(payload) { return PilluReminder.schedule(payload); },
+ async cancel({id}) { return PilluReminder.cancel({id:String(id)}); },
+ async requestNotificationPermission(){return PilluReminder.requestNotificationPermission();},
+ async requestExactAlarmPermission(){return PilluReminder.requestExactAlarmPermission();},
+ async test(payload){return PilluReminder.test(payload);},
+ async speak({text,voiceStyle}){return PilluReminder.speak({text,voiceStyle});},
+ async pickRingtone(){return PilluReminder.pickRingtone();}
 };
 async function scheduleNativeReminder(title, remindAt, id, voiceMessage='', voiceEnabled=true, soundUri='', repeatType='NONE', soundEnabled=true) {
   if (!Capacitor.isNativePlatform()) return;
@@ -23,7 +22,12 @@ import './style.css';
 const API=import.meta.env.VITE_API_BASE_URL||'';
 async function api(path,opts={}){const token=localStorage.getItem('pillu-auth-token');const r=await fetch(API+path,{...opts,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(opts.headers||{})}});if(r.status===401&&path!=='/api/auth/login'){localStorage.removeItem('pillu-auth-token');window.dispatchEvent(new Event('pillu-auth-expired'));}const body=await r.text();if(!r.ok)throw Error(body||('HTTP '+r.status));if(r.status===204||!body.trim())return null;try{return JSON.parse(body);}catch{throw Error('Server returned invalid JSON (HTTP '+r.status+').');}}
 function say(text){
- if(!('speechSynthesis'in window)||!text)return;
+ if(!text)return;
+ if(Capacitor.isNativePlatform()){
+  PilluReminder.speak({text:String(text),voiceStyle:localStorage.getItem('pillu-voice-style')||'anime-girl'}).catch(err=>console.warn('Native Pillu voice failed:',err));
+  return;
+ }
+ if(!('speechSynthesis'in window))return;
  const synth=window.speechSynthesis;
  synth.cancel();
  const style=localStorage.getItem('pillu-voice-style')||'anime-girl',girl=style==='anime-girl';
