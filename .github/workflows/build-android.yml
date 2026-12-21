@@ -69,14 +69,14 @@ jobs:
           for permission in permissions:
             tag = f'<uses-permission android:name="{permission}"/>'
             if tag not in s:
-              s = s.replace("<application", tag + "\\n    <application", 1)
+              s = s.replace("<application", tag + "\n    <application", 1)
           components = [
             '<receiver android:name="com.pillu.ai.ReminderReceiver" android:enabled="true" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>',
             '<service android:name="com.pillu.ai.ReminderVoiceService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaPlayback"/>',
           ]
           for component in components:
             if component.split(' android:')[0] not in s:
-              s = s.replace("</application>", component + "\\n    </application>", 1)
+              s = s.replace("</application>", component + "\n    </application>", 1)
           manifest.write_text(s)
           mains = list((base / "java").rglob("MainActivity.java"))
           if not mains:
@@ -84,12 +84,12 @@ jobs:
           main = mains[0]
           s = main.read_text()
           if "import com.pillu.ai.PilluReminderPlugin;" not in s:
-            s = re.sub(r"(package [^;]+;)", r"\\1\\n\\nimport com.pillu.ai.PilluReminderPlugin;", s, count=1)
+            s = re.sub(r"(package [^;]+;)", r"\1\n\nimport com.pillu.ai.PilluReminderPlugin;", s, count=1)
           if "registerPlugin(PilluReminderPlugin.class);" not in s:
             if "void onCreate(" in s:
-              s = re.sub(r"(void onCreate\\([^)]*\\)\\s*\\{)", r"\\1\\n        registerPlugin(PilluReminderPlugin.class);", s, count=1)
+              s = re.sub(r"(void onCreate\([^)]*\)\s*\{)", r"\1\n        registerPlugin(PilluReminderPlugin.class);", s, count=1)
             else:
-              s = s.replace("{", "{\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        registerPlugin(PilluReminderPlugin.class);\\n        super.onCreate(savedInstanceState);\\n    }", 1)
+              s = s.replace("{", "{\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(PilluReminderPlugin.class);\n        super.onCreate(savedInstanceState);\n    }", 1)
           main.write_text(s)
           PY
       - name: Build debug APK
