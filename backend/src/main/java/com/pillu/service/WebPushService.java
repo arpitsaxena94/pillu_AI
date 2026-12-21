@@ -176,12 +176,13 @@ public class WebPushService {
         if (greeting != null) {
             CompanionProfile companion = activeCompanion();
             String title = companion == null ? "Pillu AI 🐾" : companion.getName() + " 💫";
-            String body = companion == null ? greeting : switch (hour) {
-                case 8 -> "Good morning, Arpit! Utho, aaj ek naya din tumhara intezar kar raha hai. Main " + companion.getName() + " tumhare saath hoon. ☀️";
-                case 12 -> "Arpit, thoda break le lo aur paani pi lena. — " + companion.getName() + " 🌸";
-                case 17 -> "Arpit, aaj ka din kaisa raha? Main sun rahi hoon. — " + companion.getName() + " 🌆";
-                default -> "Ab rest karo, Arpit. Kal phir milenge. Good night — " + companion.getName() + " 🌙";
+            String greetingMessage = switch (hour) {
+                case 8 -> "Good morning, Arpit! Utho, aaj ek naya din tumhara intezar kar raha hai. ☀️";
+                case 12 -> "Arpit, thoda break le lo aur paani pi lena. 🌸";
+                case 17 -> "Arpit, aaj ka din kaisa raha? Main sunne ke liye yahin hoon. 🌆";
+                default -> "Ab rest karo, Arpit. Kal phir milenge. Good night. 🌙";
             };
+            String body = companion == null ? greeting : companionMessage(greetingMessage);
             sendToAll(title, body, "greeting-" + now.toLocalDate() + "-" + hour);
         }
     }
