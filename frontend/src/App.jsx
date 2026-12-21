@@ -259,7 +259,7 @@ export default function App(){
  const monthStart=new Date(month.getFullYear(),month.getMonth(),1), days=new Date(month.getFullYear(),month.getMonth()+1,0).getDate(), offset=monthStart.getDay();
  const eventDays=useMemo(()=>new Set(events.map(x=>new Date(x.startsAt).toDateString())),[events]);
  const dayEvents=events.filter(x=>new Date(x.startsAt).toDateString()===now.toDateString());
- function addBookmark(e){e.preventDefault();const title=bookmarkTitle.trim(),raw=bookmarkUrl.trim();if(!title||!raw)return;let url=raw;try{if(!/^https?:\\/\\//i.test(url))url='https://'+url;new URL(url);}catch{N('Valid website URL enter karein.');return;}SB(old=>[{id:Date.now(),title,url},...old]);BT('');BU('');N('Bookmark saved on this device.');}
+ function addBookmark(e){e.preventDefault();const title=bookmarkTitle.trim(),raw=bookmarkUrl.trim();if(!url.toLowerCase().startsWith('http://')&&!url.toLowerCase().startsWith('https://'))url='https://'+url;new URL(url);}catch{N('Valid website URL enter karein.');return;}SB(old=>[{id:Date.now(),title,url},...old]);BT('');BU('');N('Bookmark saved on this device.');}
  function addClip(e){e.preventDefault();if(!clipText.trim())return;SC(old=>[{id:Date.now(),text:clipText.trim(),createdAt:new Date().toISOString()},...old].slice(0,50));CT('');N('Clipboard item saved.');}
  async function copyClip(value){try{await navigator.clipboard.writeText(value);N('Copied to clipboard.');}catch{N('Clipboard access unavailable. Browser permission check karein.');}}
  const nav=[['home',Home,'Dashboard'],['planner',CalendarDays,'Planner'],['chat',MessageCircle,'Chat with Pillu'],['utility',Wrench,'Utility Hub'],['memory',Brain,'AI Memory'],['settings',Settings,'Settings']];
