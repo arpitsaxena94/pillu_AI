@@ -81,7 +81,8 @@ export default function App(){
  useEffect(()=>{
   if(Capacitor.isNativePlatform())return;
   const checkDue=async()=>{
-   if(document.visibilityState!=='visible')return;
+   // Electron keeps its renderer alive in the Windows system tray; browser tabs still need to be visible.
+   if(document.visibilityState!=='visible'&&!window.pilluDesktop?.isElectron)return;
    const nowMs=Date.now();
    const due=reminders.filter(r=>r.enabled!==false&&!r.completed&&r.remindAt&&new Date(r.remindAt).getTime()<=nowMs&&!firedReminderIds.current.has(String(r.id)));
    for(const r of due){
@@ -89,7 +90,11 @@ export default function App(){
     const checkinMessages=['🐾 Main Windy hoon! Hey, kaise ho? Abhi mood kaisa hai? 😊','💬 Main Windy hoon! Kya chal raha hai? Kis kaam par focus kar rahe ho? 🎯','💧 Main Windy hoon! Thoda paani pi lo aur ek deep breath lo. 🌿','⚡ Main Windy hoon! Energy level kaisa hai? Zarurat ho toh chhota break le lo. ☕','✨ Main Windy hoon! Aaj ka next chhota goal kya hai? 🚀','💗 Main Windy hoon! Sab theek? Main yahin hoon — batao kya scene hai. 🐱'];
     const message=r.title==='Windy 5-minute check-in'?checkinMessages[Math.floor(Date.now()/300000)%checkinMessages.length]:((r.voiceMessage||'').trim()||('Reminder: '+r.title));
     try{
-     if('Notification'in window&&Notification.permission==='granted'){
+     if(window.pilluDesktop?.isElectron){
+      if(localStorage.getItem('pillu-desktop-notifications-enabled')==='true'){
+       await window.pilluDesktop.showNotification('Pillu Reminder 🔔',r.title);
+      }
+     }else if('Notification'in window&&Notification.permission==='granted'){
       if('serviceWorker'in navigator){const reg=await navigator.serviceWorker.ready;await reg.showNotification('Pillu Reminder 🔔',{body:r.title,icon:'/pillu-icon.svg',tag:'pillu-reminder-'+id,data:{url:'/'}});}
       else new Notification('Pillu Reminder 🔔',{body:r.title,icon:'/pillu-icon.svg'});
      }
@@ -148,6 +153,17 @@ export default function App(){
  function listen(){startContinuous();}
 
  async function enableNotifications(){
+  if(window.pilluDesktop?.isElectron){
+   try{
+    const supported=await window.pilluDesktop.notificationsSupported();
+    if(!supported){N('Windows is system par native notifications supported nahi hain.');return;}
+    localStorage.setItem('pillu-desktop-notifications-enabled','true');
+    NP('granted');
+    await window.pilluDesktop.showNotification('Pillu AI notifications enabled 🐾','Windows EXE ab minimize hone par bhi reminders dikha sakta hai. Close (X) karne par app system tray mein chali jayegi.');
+    N('Windows native notifications enabled. App ko tray mein rehne dein; Quit karne par alerts band honge.');
+   }catch(e){N('Windows notification setup failed: '+(e.message||'Unknown error'));}
+   return;
+  }
   if(Capacitor.isNativePlatform()){
    try{const permission=await NativePillu.requestNotificationPermission();const exact=await NativePillu.requestExactAlarmPermission();N(exact.granted?'Android notifications aur exact alarms ready hain.':permission.granted?'Notification allowed. Exact alarm permission settings mein enable karke Pillu par wapas aayein.':'Android notification permission allow karein.');return;}
    catch(e){N('Android permission request failed: '+e.message);return;}
@@ -160,11 +176,20 @@ export default function App(){
   } else N('Notification permission allow nahi hui.');
  }
  async function testNotification(){
-  if(!('Notification'in window)){N('Is browser mein desktop notifications supported nahi hain.');return;}
-  const text='Hello Arpit! Main Windy hoon. Ye tumhara Windows desktop notification test hai.';
-  // Start speech synchronously from the button click, before async permission/service-worker waits.
+  const text='Hello! Main Windy hoon. Ye tumhara Windows desktop notification test hai.';
+  // Start speech synchronously from the button click, before native notification IPC.
   if(voiceOn)say(text);
-  else N('Voice disabled hai — Pillu voice announcements checkbox enable karein.');
+  if(window.pilluDesktop?.isElectron){
+   try{
+    const supported=await window.pilluDesktop.notificationsSupported();
+    if(!supported)throw new Error('Windows native notifications supported nahi hain.');
+    await window.pilluDesktop.showNotification('Pillu AI Desktop 🐾',text);
+    N('Windows native notification test bhej diya. App minimize/tray mode mein bhi alerts de sakti hai.');
+   }catch(err){N('Windows notification fail: '+(err.message||'Unknown error'));}
+   return;
+  }
+  if(!('Notification'in window)){N('Is browser mein desktop notifications supported nahi hain.');return;}
+  if(!voiceOn)N('Voice disabled hai — Pillu voice announcements checkbox enable karein.');
   let permission=Notification.permission;
   if(permission!=='granted')permission=await Notification.requestPermission();
   NP(permission);
@@ -414,7 +439,7 @@ export default function App(){
  {tab==='settings'&&<section className="notification-center">
   <div className="notification-heading"><div><span className="chip">PILLU CONTROLS</span><h2>Notification & Sound Center</h2><p className="muted">Desktop, Android push, ringtone, voice aur Bluetooth preferences ek jagah.</p></div><span className="permission-pill">{notifPermission}</span></div>
   <div className="notification-grid">
-   <div className="card"><h3>🖥️ Desktop notifications</h3><p className="muted">Windows / desktop browser par instant test.</p><div className="settingsrow"><div><b>Browser permission</b><small>{notifPermission}</small></div><button className="gold" onClick={enableNotifications}>Enable</button></div><button className="gold" onClick={testNotification}>🧪 Test desktop notification</button></div>
+   <div className="card"><h3>🖥️ Desktop notifications</h3><p className="muted">{window.pilluDesktop?.isElectron?'Windows EXE · native Windows toast notifications.':'Windows / desktop browser par instant test.'}</p><div className="settingsrow"><div><b>{window.pilluDesktop?.isElectron?'Windows app status':'Browser permission'}</b><small>{window.pilluDesktop?.isElectron?(localStorage.getItem('pillu-desktop-notifications-enabled')==='true'?'Enabled':'Not enabled'):notifPermission}</small></div><button className="gold" onClick={enableNotifications}>Enable</button></div><button className="gold" onClick={testNotification}>🧪 Test desktop notification</button>{window.pilluDesktop?.isElectron&&<p className="muted">Close (X) karne par Pillu system tray mein background mein chalta rahega. Tray icon → Quit se app poori tarah band hoga; uske baad local reminders nahi chalenge.</p>}</div>
    <div className="card"><h3>📱 Mobile push notifications</h3><p className="muted">Android Chrome PWA ya native Android app.</p><p className="muted">Server: {pushStatus.configured?'VAPID configured':'VAPID keys missing'} · Devices: {pushStatus.subscriptions??0}</p><div className="row-actions"><button className="gold" onClick={subscribePush}>Enable background push</button><button onClick={testMobileNotification}>Test mobile notification</button></div><button onClick={testBackgroundPush}>Test server push delivery</button></div>
    <div className="card"><h3>🔔 Ringtone & sound</h3><label className="toggle"><input type="checkbox" checked={soundOn} onChange={e=>SO(e.target.checked)}/> Notification sound enabled</label><label>Ringtone<select value={ringtone} onChange={e=>{RTONE(e.target.value);RURL('');}}><option value="chime">Soft Pillu chime</option><option value="custom">Custom audio file</option></select></label><label>Upload custom ringtone<input type="file" accept="audio/*" onChange={chooseRingtone}/></label>{ringtoneUrl&&<audio className="ringtone-preview" controls src={ringtoneUrl}/>}<button onClick={chooseNativeRingtone}>Choose ringtone on Android</button>{nativeRingtoneName&&<p className="muted">Selected Android ringtone: {nativeRingtoneName}</p>}<button className="gold" onClick={testReminderSound}>▶ Test ringtone + notification + voice</button></div>
    <div className="card voice-style-card"><h3>🎭 Anime-inspired character voice</h3><p className="muted">Pillu ko apni pasand ki voice personality dein.</p><div className="voice-style-options"><button type="button" className={voiceStyle==='anime-girl'?'voice-choice selected':'voice-choice'} onClick={()=>{VSTYLE('anime-girl');localStorage.setItem('pillu-voice-style','anime-girl');say('Konnichiwa! Main Windy hoon. Chalo aaj kuch naya karte hain!');}}>🌸 Anime Girl <small>Bright · soft · expressive</small></button><button type="button" className={voiceStyle==='anime-boy'?'voice-choice selected':'voice-choice'} onClick={()=>{VSTYLE('anime-boy');localStorage.setItem('pillu-voice-style','anime-boy');say('Hey! Main Windy hoon. Batao, aaj kya plan hai?');}}>⚡ Anime Boy <small>Warm · calm · confident</small></button></div><p className="muted">Actual voice browser/device ke installed Hindi voices par depend karti hai; anime-style pitch aur tone apply hota hai, custom anime actor voice nahi.</p><button className="gold" onClick={()=>say(voiceStyle==='anime-girl'?'Hello! Main Windy hoon. Tumhari AI companion.':'Hello! Main Windy hoon. Main tumhari help ke liye ready hoon.')}>▶ Preview selected voice</button></div>
