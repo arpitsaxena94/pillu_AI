@@ -38,3 +38,19 @@
 @media(max-width:700px){.planner-columns{grid-template-columns:1fr}.planner-stats{grid-template-columns:repeat(2,1fr)}.planner-intro{align-items:flex-start;flex-direction:column}.planner-create .form{flex-direction:column}.planner-create .form>*{width:100%}}
 
 .planner-linked{display:block;color:#2b6dbb;font-size:11px;font-weight:800;margin-top:5px}
+
+
+/* Notification & Sound Center */
+.notification-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:4px 0 18px}
+.notification-heading h2{font-size:27px;margin:12px 0 4px;color:#1b3764}
+.permission-pill{display:inline-flex;align-items:center;border-radius:999px;padding:8px 12px;background:#eaf2ff;color:#245da7;font-size:12px;font-weight:900;text-transform:capitalize}
+.notification-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.notification-grid>.card{margin:0;min-width:0}
+.notification-grid .card>button,.notification-grid .card .row-actions button{margin:5px 7px 5px 0}
+.notification-grid .card label{display:flex;flex-direction:row;align-items:center;gap:10px;flex-wrap:wrap}
+.notification-grid .card label select,.notification-grid .card label input[type=file]{flex-basis:100%;width:100%}
+.notification-grid .card label.toggle{flex-direction:row}
+.notification-grid .card label.toggle input{width:18px;height:18px;accent-color:#246bc4}
+.ringtone-preview{display:block;width:100%;margin:10px 0}
+.bluetooth-card{border-color:#d5e5fb;background:linear-gradient(135deg,#fff,#f3f8ff)}
+@media(max-width:700px){.notification-grid{grid-template-columns:1fr}.notification-heading{flex-direction:column}.notification-heading h2{font-size:23px}.permission-pill{align-self:flex-start}.notification-grid .card button{max-width:100%}}
