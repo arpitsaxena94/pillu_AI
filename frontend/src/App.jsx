@@ -47,7 +47,7 @@ export default function App(){
   window.addEventListener('appinstalled',onInstalled);
   return()=>{window.removeEventListener('beforeinstallprompt',onPrompt);window.removeEventListener('appinstalled',onInstalled);};
  },[]);
- useEffect(()=>{if(!('serviceWorker'in navigator))return;const handler=e=>{if(e.data?.type==='PILLU_PUSH'&&voiceOn&&document.visibilityState==='visible'){say(e.data.voiceMessage||e.data.body||'Pillu has a new update.');}};navigator.serviceWorker.addEventListener('message',handler);return()=>navigator.serviceWorker.removeEventListener('message',handler);},[voiceOn]);
+ useEffect(()=>{if(!('serviceWorker'in navigator))return;const handler=e=>{if(e.data?.type==='PILLU_PUSH'&&voiceOn&&(!bluetoothOnly||bluetoothConnected)&&document.visibilityState==='visible'){say(e.data.voiceMessage||e.data.body||'Pillu has a new update.');}};navigator.serviceWorker.addEventListener('message',handler);return()=>navigator.serviceWorker.removeEventListener('message',handler);},[voiceOn,bluetoothOnly,bluetoothConnected]);
 
 
  async function send(text=input){
@@ -108,7 +108,6 @@ export default function App(){
     const notification=new Notification('Pillu AI Desktop 🐾',{body:text,icon:'/pillu-icon.svg'});
     notification.onclick=()=>{window.focus();notification.close();};
    }
-   if(voiceOn)say(text);
    N('Windows desktop test notification bhej diya.');
   }catch(err){console.error('Desktop notification test failed:',err);N('Desktop notification fail: '+(err.message||'Browser error'));}
  }
