@@ -313,9 +313,12 @@ export default function App(){
  async function addTask(e){e.preventDefault();const title=taskTitle.trim();if(!title)return;try{const editing=editTaskId;await api(editing?'/api/tasks/'+editing:'/api/tasks',{method:editing?'PUT':'POST',body:JSON.stringify({title,dueDate:taskDueDate||''})});TT('');TDU('');ETI(null);await load({silent:true});N(editing?'Task updated!':'Task added!');}catch(err){N('Task save failed: '+(err.message||'Server error'));}}
   function editTask(task){ETI(task.id);TT(task.title||'');TDU(task.dueDate||'');PK('task');window.scrollTo({top:0,behavior:'smooth'});}
   async function snoozeTask(task,minutes){
-   const due=new Date(Date.now()+minutes*60000),dueDate=due.getFullYear()+'-'+pad(due.getMonth()+1)+'-'+pad(due.getDate());
-   try{await api('/api/tasks/'+task.id,{method:'PUT',body:JSON.stringify({title:task.title,dueDate})});await load({silent:true});N('Task snoozed for '+minutes+' minute'+(minutes===1?'':'s')+'.');}
-   catch(err){N('Task snooze failed: '+(err.message||'Server error'));}
+   const due=new Date(Date.now()+minutes*60000).toISOString();
+   try{
+    const saved=await api('/api/reminders',{method:'POST',body:JSON.stringify({title:'Task reminder: '+task.title,remindAt:due,repeatType:'NONE',voiceMessage:'Reminder: '+task.title,linkedType:'task',linkedId:String(task.id)})});
+    if(saved?.id&&saved.enabled!==false)await scheduleNativeReminder(saved.title,due,saved.id,saved.voiceMessage||'',voiceOn,nativeRingtoneUri,'NONE',soundOn);
+    await load({silent:true});N('Task reminder snoozed for '+minutes+' minute'+(minutes===1?'':'s')+'.');
+   }catch(err){N('Task snooze failed: '+(err.message||'Server error'));}
   }
   async function deleteTask(id){if(!window.confirm('Delete this task?'))return;try{await api('/api/tasks/'+id,{method:'DELETE'});if(editTaskId===id){ETI(null);TT('');TDU('');}await load({silent:true});N('Task deleted.');}catch(err){N('Task delete failed: '+(err.message||'Server error'));}}
  const monthStart=new Date(month.getFullYear(),month.getMonth(),1), days=new Date(month.getFullYear(),month.getMonth()+1,0).getDate(), offset=monthStart.getDay();
