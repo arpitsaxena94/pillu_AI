@@ -34,7 +34,7 @@ public class ApiController {
    r.setEnabled(enabled);
    if(enabled)r.setNotified(false);
   }
-  if(scheduleChanged){r.setCompleted(false);r.setNotified(false);}
+  if(scheduleChanged){r.setCompleted(false);r.setNotified(false);r.setLastTriggeredAt(null);}
   return reminders.save(r);
  }
  @PatchMapping("/reminders/{id}/complete") public Reminder completeReminder(@PathVariable Long id){Reminder r=reminders.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));r.setCompleted(!r.isCompleted());if(!r.isCompleted())r.setNotified(false);return reminders.save(r);}
