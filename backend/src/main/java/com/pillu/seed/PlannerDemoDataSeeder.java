@@ -37,6 +37,7 @@ public class PlannerDemoDataSeeder implements CommandLineRunner {
     @Override
     public void run(String... args) {
         seedFestivals2027();
+        seedFictionalFestivals2027();
         seedNotes();
         seedTasks();
         seedReminders();
@@ -106,6 +107,40 @@ public class PlannerDemoDataSeeder implements CommandLineRunner {
                 event.setNotes(festival.description() + " 2027 starter calendar entry. Dates for lunar/religious observances may vary by region; verify locally.");
                 events.save(event);
             }
+        }
+    }
+
+    /**
+     * Fills every day of 2027 with two clearly-labelled fictional demo festivals.
+     * These are calendar filler examples, not real-world religious/cultural claims.
+     */
+    private void seedFictionalFestivals2027() {
+        String[] first = {"Dawnlight", "Bloom", "Riverdance", "Sunfire", "Starlight", "Kindness",
+                "Moonbeam", "Harvest", "Rainbow", "Lantern", "Cloudsong", "Golden"};
+        String[] second = {"Wonder", "Dream", "Harmony", "Brightheart", "Meadow", "Silvermoon",
+                "Joy", "Firefly", "Whispering Wind", "New Beginnings", "Celestial", "Petal"};
+        String[] forms = {"Gathering", "Festival", "Celebration", "Carnival", "Fair", "Day"};
+        List<CalendarEvent> existing = events.findAll();
+        LocalDate day = LocalDate.of(2027, 1, 1);
+        LocalDate end = LocalDate.of(2028, 1, 1);
+        while (day.isBefore(end)) {
+            int n = day.getDayOfYear();
+            String dateLabel = day.toString();
+            for (int slot = 0; slot < 2; slot++) {
+                String theme = slot == 0 ? first[(n - 1) % first.length] : second[(n * 5 + 3) % second.length];
+                String form = forms[(n + slot * 2) % forms.length];
+                String title = "DEMO FICTIONAL — " + dateLabel + " " + theme + " " + form;
+                boolean exists = existing.stream().anyMatch(e -> title.equalsIgnoreCase(e.getTitle()));
+                if (!exists) {
+                    CalendarEvent event = new CalendarEvent();
+                    event.setTitle(title);
+                    event.setCategory("Fictional Demo Festival");
+                    event.setStartsAt(day.atTime(slot == 0 ? 10 : 16, 0).atZone(APP_ZONE).toInstant());
+                    event.setNotes("Invented festival for calendar demonstration only. This is fictional and is not an actual public, religious, national or cultural holiday.");
+                    events.save(event);
+                }
+            }
+            day = day.plusDays(1);
         }
     }
 
