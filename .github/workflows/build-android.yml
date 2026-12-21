@@ -9,6 +9,7 @@ on:
       - "frontend/src/**"
       - "frontend/capacitor.config.json"
       - "backend/src/main/java/com/pillu/config/WebConfig.java"
+      - "backend/src/main/resources/application.properties"
       - ".github/workflows/build-android.yml"
 
 jobs:
