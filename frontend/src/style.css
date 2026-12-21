@@ -154,3 +154,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .home-widget-card,.planner-columns>.card,.grid>.card,.notification-grid>.card,.utility-grid>.card{height:100%;min-height:260px;display:flex;flex-direction:column}
 .planner-columns>.card .card-pagination,.home-widget-card>.widget-remove{margin-top:auto}
 @media(max-width:700px){.home-widget-card,.planner-columns>.card,.grid>.card,.notification-grid>.card,.utility-grid>.card{min-height:220px}}
+
+/* Make calendar day controls reliably interactive */
+.calendar-card .calgrid{position:relative;z-index:2;isolation:isolate}
+.calendar-card .calgrid button{position:relative;z-index:3;display:grid;place-items:center;min-width:0;min-height:44px;pointer-events:auto;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:rgba(36,107,196,.18)}
+.calendar-card .calgrid button.selected-date{outline:3px solid #8bb8ed;outline-offset:1px;background:#dcecff;color:#174f91}
+.calendar-card .calgrid button.today.selected-date{background:#174f91;color:#fff;outline-color:#8bb8ed}
+.calendar-card .calgrid button:focus-visible{outline:3px solid #4f91df;outline-offset:2px}
+.calendar-card .calgrid button i{pointer-events:none}
