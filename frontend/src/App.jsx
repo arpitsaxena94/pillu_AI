@@ -82,7 +82,7 @@ export default function App(){
    const due=reminders.filter(r=>r.enabled!==false&&!r.completed&&r.remindAt&&new Date(r.remindAt).getTime()<=nowMs&&!firedReminderIds.current.has(String(r.id)));
    for(const r of due){
     const id=String(r.id);firedReminderIds.current.add(id);
-    const checkinMessages=['🐾 Hey! Kaise ho? Abhi mood kaisa hai? 😊','💬 Kya chal raha hai? Kis kaam par focus kar rahe ho? 🎯','💧 Thoda paani pi lo aur ek deep breath lo. 🌿','⚡ Energy level kaisa hai? Zarurat ho toh chhota break le lo. ☕','✨ Aaj ka next chhota goal kya hai? 🚀','💗 Sab theek? Main yahin hoon — batao kya scene hai. 🐱'];
+    const checkinMessages=['🐾 Main Windy hoon! Hey, kaise ho? Abhi mood kaisa hai? 😊','💬 Main Windy hoon! Kya chal raha hai? Kis kaam par focus kar rahe ho? 🎯','💧 Main Windy hoon! Thoda paani pi lo aur ek deep breath lo. 🌿','⚡ Main Windy hoon! Energy level kaisa hai? Zarurat ho toh chhota break le lo. ☕','✨ Main Windy hoon! Aaj ka next chhota goal kya hai? 🚀','💗 Main Windy hoon! Sab theek? Main yahin hoon — batao kya scene hai. 🐱'];
     const message=r.title==='Pillu 5-minute check-in'?checkinMessages[Math.floor(Date.now()/300000)%checkinMessages.length]:((r.voiceMessage||'').trim()||('Reminder: '+r.title));
     try{
      if('Notification'in window&&Notification.permission==='granted'){
@@ -209,9 +209,9 @@ export default function App(){
  async function addSampleReminders(){
   const nowMs=Date.now();
   const samples=[
-   {title:'🐾 Pillu hourly check-in — How are you?',hours:1,repeatType:'HOURLY',voiceMessage:'😊 Hey! How are you? What is going on? Tell me how your day is.'},
-    {title:'💬 Quick mood check-in',hours:1.5,repeatType:'NONE',voiceMessage:'How are you feeling right now? I am here if you want to talk.'},
-   {title:'💧 Had some water?',hours:2,repeatType:'NONE',voiceMessage:'Quick check-in: had some water? Stay hydrated.'},
+   {title:'🐾 Pillu hourly check-in — How are you?',hours:1,repeatType:'HOURLY',voiceMessage:'Main Windy hoon! 😊 Hey! How are you? What is going on? Tell me how your day is.'},
+    {title:'💬 Quick mood check-in',hours:1.5,repeatType:'NONE',voiceMessage:'Main Windy hoon! How are you feeling right now? I am here if you want to talk.'},
+   {title:'💧 Had some water?',hours:2,repeatType:'NONE',voiceMessage:'Main Windy hoon! Quick check-in: had some water? Stay hydrated.'},
    {title:'☕ Take a small break',hours:3,repeatType:'NONE',voiceMessage:'You have been going for a while. Take a small break.'},
    {title:'🌸 How is your day going?',hours:4,repeatType:'NONE',voiceMessage:'How is your day going? Pillu is here if you want to talk.'},
    {title:'😊 Smile — Pillu is here',hours:5,repeatType:'NONE',voiceMessage:'Just a little reminder to smile. Pillu is here.'}
