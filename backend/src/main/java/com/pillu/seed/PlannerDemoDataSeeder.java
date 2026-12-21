@@ -123,20 +123,20 @@ public class PlannerDemoDataSeeder implements CommandLineRunner {
             }
         }
 
-        // One clearly-labelled daily demo festival on every 2027 date.
-        // These are intentionally separate from the named real-world festivals.
+        // One clearly-labelled dummy calendar entry on every date from 2026 through 2030.
+        // These sample entries are separate from named real-world festivals and fill every day.
         Set<LocalDate> demoDates = new HashSet<>();
         for (CalendarEvent e : events.findAll()) {
             if ("Daily Festival · Demo".equalsIgnoreCase(e.getCategory()) && e.getStartsAt() != null)
                 demoDates.add(e.getStartsAt().atZone(APP_ZONE).toLocalDate());
         }
-        for (LocalDate day = LocalDate.of(2027, 1, 1); !day.isAfter(LocalDate.of(2027, 12, 31)); day = day.plusDays(1)) {
+        for (LocalDate day = LocalDate.of(2026, 1, 1); !day.isAfter(LocalDate.of(2030, 12, 31)); day = day.plusDays(1)) {
             if (demoDates.contains(day)) continue;
             CalendarEvent event = new CalendarEvent();
             event.setTitle("Daily Festival Demo · " + day.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy", java.util.Locale.ENGLISH)));
             event.setCategory("Daily Festival · Demo");
             event.setStartsAt(day.atTime(9, 0).atZone(APP_ZONE).toInstant());
-            event.setNotes("Daily demo calendar observance. This is a sample entry, not an official festival or public holiday.");
+            event.setNotes("Daily dummy calendar event/festival entry for display and testing. This is not an official festival or public holiday.");
             events.save(event);
         }
     }
