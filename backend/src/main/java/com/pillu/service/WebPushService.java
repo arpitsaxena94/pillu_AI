@@ -6,6 +6,7 @@ import com.pillu.model.Reminder;
 import com.pillu.model.CalendarEvent;
 import com.pillu.model.Task;
 import com.pillu.model.PlannerNote;
+import com.pillu.model.CompanionProfile;
 import com.pillu.repo.CalendarEventRepository;
 import com.pillu.repo.TaskRepository;
 import com.pillu.repo.PlannerNoteRepository;
