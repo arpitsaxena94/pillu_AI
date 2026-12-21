@@ -8,6 +8,7 @@ on:
       - "frontend/package-lock.json"
       - "frontend/src/**"
       - "frontend/capacitor.config.json"
+      - "backend/src/main/java/com/pillu/config/WebConfig.java"
       - ".github/workflows/build-android.yml"
 
 jobs:
