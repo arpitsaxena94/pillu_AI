@@ -130,6 +130,7 @@ public class PlannerDemoDataSeeder implements CommandLineRunner {
             if ("Daily Festival · Demo".equalsIgnoreCase(e.getCategory()) && e.getStartsAt() != null)
                 demoDates.add(e.getStartsAt().atZone(APP_ZONE).toLocalDate());
         }
+        List<CalendarEvent> missingDailyEvents = new java.util.ArrayList<>();
         for (LocalDate day = LocalDate.of(2026, 1, 1); !day.isAfter(LocalDate.of(2030, 12, 31)); day = day.plusDays(1)) {
             if (demoDates.contains(day)) continue;
             CalendarEvent event = new CalendarEvent();
@@ -137,7 +138,11 @@ public class PlannerDemoDataSeeder implements CommandLineRunner {
             event.setCategory("Daily Festival · Demo");
             event.setStartsAt(day.atTime(9, 0).atZone(APP_ZONE).toInstant());
             event.setNotes("Daily dummy calendar event/festival entry for display and testing. This is not an official festival or public holiday.");
-            events.save(event);
+            missingDailyEvents.add(event);
+        }
+        if (!missingDailyEvents.isEmpty()) {
+            events.saveAll(missingDailyEvents);
+            System.out.println("Pillu planner: seeded " + missingDailyEvents.size() + " daily demo calendar events (2026–2030).");
         }
     }
 
