@@ -90,3 +90,21 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
  .voice-choice{min-height:72px}.notification-grid .card{padding:17px}.notification-grid .card button{min-height:42px}
 }
 @media(prefers-reduced-motion:reduce){.planner-data-card,.voice-choice{transition:none}.planner-data-card:hover,.voice-choice:hover{transform:none}}
+
+
+/* Utility Hub */
+.utility-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.utility-grid>.card{min-width:0;margin:0}
+.utility-grid h3{display:flex;align-items:center;gap:9px;color:#24436f}
+.launcher-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.launcher-grid button,.focus-controls>button,.clip-item .row-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:9px 11px;border:1px solid #dce6f5;border-radius:11px;background:#f6f9ff;color:#315f9b;font:800 12px Nunito;cursor:pointer}
+.launcher-grid button:hover,.focus-controls>button:hover,.clip-item .row-actions button:hover{background:#eaf2ff}
+.focus-clock{font-size:clamp(42px,8vw,64px);font-weight:900;letter-spacing:2px;text-align:center;color:#2468b8;padding:18px 8px;font-variant-numeric:tabular-nums}
+.focus-controls{display:flex;align-items:end;justify-content:center;gap:9px;flex-wrap:wrap}
+.focus-controls label{display:flex;flex-direction:column;gap:5px;font-size:11px;font-weight:900;color:#71819a}
+.focus-controls select{min-height:40px;border:1px solid #dfe6f1;border-radius:10px;padding:8px;background:white;color:#29476f;font:700 12px Nunito}
+.clip-item{padding:12px 0;border-bottom:1px solid #edf1f7}
+.clip-item p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 7px;font-size:13px;line-height:1.5;color:#344d72}
+.clip-item>small{display:block;color:#8997ad;font-size:10px;margin-bottom:9px}
+.clip-item .row-actions{gap:8px}
+@media(max-width:760px){.utility-grid{grid-template-columns:1fr}.launcher-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.focus-controls{align-items:stretch}.focus-controls label{flex:1}.focus-controls select{width:100%}}
