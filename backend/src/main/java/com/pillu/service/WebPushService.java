@@ -3,6 +3,12 @@ package com.pillu.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pillu.model.PushSubscription;
 import com.pillu.model.Reminder;
+import com.pillu.model.CalendarEvent;
+import com.pillu.model.Task;
+import com.pillu.model.PlannerNote;
+import com.pillu.repo.CalendarEventRepository;
+import com.pillu.repo.TaskRepository;
+import com.pillu.repo.PlannerNoteRepository;
 import com.pillu.repo.PushSubscriptionRepository;
 import com.pillu.repo.ReminderRepository;
 import nl.martijndwars.webpush.Notification;
@@ -30,11 +36,13 @@ public class WebPushService {
     @Value("${app.push.subject:mailto:admin@example.com}") private String subject;
     private final PushSubscriptionRepository subscriptions;
     private final ReminderRepository reminders;
+    private final CalendarEventRepository events;
+    private final TaskRepository tasks;
+    private final PlannerNoteRepository notes;
     private final ObjectMapper mapper = new ObjectMapper();
 
-    public WebPushService(PushSubscriptionRepository subscriptions, ReminderRepository reminders) {
-        this.subscriptions = subscriptions;
-        this.reminders = reminders;
+    public WebPushService(PushSubscriptionRepository subscriptions, ReminderRepository reminders, CalendarEventRepository events, TaskRepository tasks, PlannerNoteRepository notes) {
+        this.subscriptions = subscriptions; this.reminders = reminders; this.events = events; this.tasks = tasks; this.notes = notes;
     }
 
     public boolean configured() {
@@ -101,6 +109,49 @@ public class WebPushService {
                 reminders.save(reminder);
             }
         }
+    }
+
+
+    /**
+     * Deliver due planner items through Web Push even when the PWA/browser is closed.
+     * Tasks notify at 09:00 IST on their due date; events at their start time;
+     * notes at the optional reminderAt selected by the user.
+     */
+    @Scheduled(fixedDelay = 30000)
+    public void deliverDuePlannerItems() {
+        if (!configured() || subscriptions.count() == 0) return;
+        Instant now = Instant.now();
+        Instant staleBefore = now.minus(Duration.ofHours(24));
+        ZoneId zone = ZoneId.of("Asia/Kolkata");
+        for (CalendarEvent event : events.findAll()) {
+            if (event.isNotified() || event.getStartsAt() == null) continue;
+            Instant due = event.getStartsAt();
+            if (due.isAfter(now)) continue;
+            if (due.isBefore(staleBefore)) { event.setNotified(true); events.save(event); continue; }
+            Map<String,Object> sent = sendToAll("Pillu AI · Calendar event 📅", event.getTitle(), "event-" + event.getId());
+            if (delivered(sent)) { event.setNotified(true); events.save(event); }
+        }
+        for (Task task : tasks.findAll()) {
+            if (task.isNotified() || task.isCompleted() || task.getDueDate() == null) continue;
+            Instant due = task.getDueDate().atTime(9,0).atZone(zone).toInstant();
+            if (due.isAfter(now)) continue;
+            if (due.isBefore(staleBefore)) { task.setNotified(true); tasks.save(task); continue; }
+            Map<String,Object> sent = sendToAll("Pillu AI · Task due ✅", task.getTitle(), "task-" + task.getId());
+            if (delivered(sent)) { task.setNotified(true); tasks.save(task); }
+        }
+        for (PlannerNote note : notes.findAll()) {
+            if (note.isNotified() || note.getReminderAt() == null) continue;
+            Instant due = note.getReminderAt();
+            if (due.isAfter(now)) continue;
+            if (due.isBefore(staleBefore)) { note.setNotified(true); notes.save(note); continue; }
+            Map<String,Object> sent = sendToAll("Pillu AI · Note reminder 📝", note.getTitle(), "note-" + note.getId());
+            if (delivered(sent)) { note.setNotified(true); notes.save(note); }
+        }
+    }
+
+    private boolean delivered(Map<String,Object> result) {
+        return Boolean.TRUE.equals(result.get("configured"))
+            && result.get("delivered") instanceof Number n && n.intValue() > 0;
     }
 
     @Scheduled(cron = "0 0 8,12,17,21 * * *", zone = "${app.push.time-zone:Asia/Kolkata}")
