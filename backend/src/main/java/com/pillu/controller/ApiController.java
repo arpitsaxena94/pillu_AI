@@ -47,7 +47,7 @@ public class ApiController {
  @PutMapping("/tasks/{id}") public Task updateTask(@PathVariable Long id,@RequestBody Map<String,String>b){
   Task t=tasks.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Task not found"));
   if(b.containsKey("title")){String title=b.get("title").trim();if(title.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Title required");t.setTitle(title);}
-  if(b.containsKey("dueDate"))t.setDueDate(b.get("dueDate")==null||b.get("dueDate").isBlank()?null:java.time.LocalDate.parse(b.get("dueDate")));
+  if(b.containsKey("dueDate"))t.setDueDate(b.get("dueDate")==null||b.get("dueDate").isBlank()?null:java.time.LocalDate.parse(b.get("dueDate")));t.setNotified(false);
   return tasks.save(t);
  }
  @PatchMapping("/tasks/{id}/toggle") public Task toggleTask(@PathVariable Long id){Task t=tasks.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));t.setCompleted(!t.isCompleted());return tasks.save(t);}
@@ -61,7 +61,7 @@ public class ApiController {
   CalendarEvent e=events.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Event not found"));
   if(b.containsKey("title")){String title=b.get("title").trim();if(title.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Title required");e.setTitle(title);}
   if(b.containsKey("category"))e.setCategory(b.get("category"));if(b.containsKey("startsAt"))e.setStartsAt(Instant.parse(b.get("startsAt")));
-  if(b.containsKey("notes"))e.setNotes(b.get("notes"));return events.save(e);
+  if(b.containsKey("notes"))e.setNotes(b.get("notes"));e.setNotified(false);return events.save(e);
  }
  @DeleteMapping("/events/{id}") public void deleteEvent(@PathVariable Long id){events.deleteById(id);}
 
@@ -69,12 +69,12 @@ public class ApiController {
  @PostMapping("/notes") @ResponseStatus(HttpStatus.CREATED) public PlannerNote addPlannerNote(@RequestBody Map<String,String>b){
   String title=b.getOrDefault("title","").trim();String content=b.getOrDefault("content","").trim();
   if(title.isEmpty()&&content.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Note title or content required");
-  PlannerNote n=new PlannerNote();n.setTitle(title.isEmpty()?"Untitled note":title);n.setContent(content);n.setLinkedType(b.getOrDefault("linkedType",""));n.setLinkedId(b.get("linkedId"));return plannerNotes.save(n);
+  PlannerNote n=new PlannerNote();n.setTitle(title.isEmpty()?"Untitled note":title);n.setContent(content);n.setLinkedType(b.getOrDefault("linkedType",""));n.setLinkedId(b.get("linkedId"));if(b.get("reminderAt")!=null&&!b.get("reminderAt").isBlank())n.setReminderAt(Instant.parse(b.get("reminderAt")));return plannerNotes.save(n);
  }
  @PutMapping("/notes/{id}") public PlannerNote updatePlannerNote(@PathVariable Long id,@RequestBody Map<String,String>b){
   PlannerNote n=plannerNotes.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Note not found"));
   if(b.containsKey("title"))n.setTitle(b.get("title"));if(b.containsKey("content"))n.setContent(b.get("content"));
-  if(b.containsKey("linkedType"))n.setLinkedType(b.get("linkedType"));if(b.containsKey("linkedId"))n.setLinkedId(b.get("linkedId"));return plannerNotes.save(n);
+  if(b.containsKey("linkedType"))n.setLinkedType(b.get("linkedType"));if(b.containsKey("linkedId"))n.setLinkedId(b.get("linkedId"));if(b.containsKey("reminderAt"))n.setReminderAt(b.get("reminderAt")==null||b.get("reminderAt").isBlank()?null:Instant.parse(b.get("reminderAt")));return plannerNotes.save(n);
  }
  @DeleteMapping("/notes/{id}") public void deletePlannerNote(@PathVariable Long id){plannerNotes.deleteById(id);}
  @GetMapping("/memories") public List<AiMemory> memories(){return memories.findTop30ByOrderByCreatedAtDesc();}
