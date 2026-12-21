@@ -11,7 +11,7 @@ public class PlannerNote {
  private Instant createdAt;
  private Instant updatedAt;
  private Instant reminderAt;
- private boolean notified = false;
+ @Column(nullable=false, columnDefinition="boolean default false") private boolean notified = false;
  @PrePersist protected void onCreate(){Instant now=Instant.now();createdAt=now;updatedAt=now;}
  @PreUpdate protected void onUpdate(){updatedAt=Instant.now();}
  public Long getId(){return id;}
