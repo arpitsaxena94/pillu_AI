@@ -230,14 +230,14 @@ async function processDueItems(config, credentials) {
 async function startBackgroundWorker() {
   if (workerStarted) return;
   if (process.platform !== 'win32') { app.quit(); return; }
-  if (!safeStorage.isEncryptionAvailable()) { app.quit(); return; }
+  if (!safeStorage.isEncryptionAvailable()) { if (isBackgroundMode) app.quit(); return; }
   let config = readConfig();
-  if (!config.encryptedCredentials) { app.quit(); return; }
+  if (!config.encryptedCredentials) { if (isBackgroundMode) app.quit(); return; }
   let credentials;
   try {
     credentials = JSON.parse(safeStorage.decryptString(Buffer.from(config.encryptedCredentials, 'base64')));
-  } catch { app.quit(); return; }
-  if (!credentials?.username || !credentials?.password) { app.quit(); return; }
+  } catch { if (isBackgroundMode) app.quit(); return; }
+  if (!credentials?.username || !credentials?.password) { if (isBackgroundMode) app.quit(); return; }
   const tick = async () => {
     if (workerBusy) return;
     workerBusy = true;
