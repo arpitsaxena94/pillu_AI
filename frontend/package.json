@@ -9,7 +9,9 @@
     "preview": "vite preview --host 0.0.0.0",
     "cap:sync": "npx cap sync android",
     "android:add": "npx cap add android",
-    "android:open": "npx cap open android"
+    "android:open": "npx cap open android",
+    "desktop:dev": "electron .",
+    "desktop:build": "electron-builder --win nsis --x64"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^4.3.4",
@@ -21,6 +23,39 @@
     "@capacitor/android": "^6.2.0"
   },
   "devDependencies": {
-    "@capacitor/cli": "^6.2.0"
+    "@capacitor/cli": "^6.2.0",
+    "electron": "^31.7.7",
+    "electron-builder": "^25.1.8"
+  },
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "com.pilluai.desktop",
+    "productName": "Pillu AI",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Pillu-AI-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Pillu AI"
+    }
   }
 }
