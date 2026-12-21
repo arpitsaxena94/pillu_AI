@@ -44,12 +44,24 @@ public class ApiController {
   String title=b.getOrDefault("title","").trim();if(title.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Title required");
   Task t=new Task();t.setTitle(title);if(b.get("dueDate")!=null&&!b.get("dueDate").isBlank())t.setDueDate(java.time.LocalDate.parse(b.get("dueDate")));return tasks.save(t);
  }
+ @PutMapping("/tasks/{id}") public Task updateTask(@PathVariable Long id,@RequestBody Map<String,String>b){
+  Task t=tasks.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Task not found"));
+  if(b.containsKey("title")){String title=b.get("title").trim();if(title.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Title required");t.setTitle(title);}
+  if(b.containsKey("dueDate"))t.setDueDate(b.get("dueDate")==null||b.get("dueDate").isBlank()?null:java.time.LocalDate.parse(b.get("dueDate")));
+  return tasks.save(t);
+ }
  @PatchMapping("/tasks/{id}/toggle") public Task toggleTask(@PathVariable Long id){Task t=tasks.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));t.setCompleted(!t.isCompleted());return tasks.save(t);}
  @DeleteMapping("/tasks/{id}") public void deleteTask(@PathVariable Long id){tasks.deleteById(id);}
  @GetMapping("/events") public List<CalendarEvent> events(){return events.findAllByOrderByStartsAtAsc();}
  @PostMapping("/events") @ResponseStatus(HttpStatus.CREATED) public CalendarEvent addEvent(@RequestBody Map<String,String>b){
   String title=b.getOrDefault("title","").trim();if(title.isEmpty()||b.get("startsAt")==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Title and startsAt required");
   CalendarEvent e=new CalendarEvent();e.setTitle(title);e.setCategory(b.getOrDefault("category","Personal"));e.setStartsAt(Instant.parse(b.get("startsAt")));e.setNotes(b.getOrDefault("notes",""));return events.save(e);
+ }
+ @PutMapping("/events/{id}") public CalendarEvent updateEvent(@PathVariable Long id,@RequestBody Map<String,String>b){
+  CalendarEvent e=events.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Event not found"));
+  if(b.containsKey("title")){String title=b.get("title").trim();if(title.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Title required");e.setTitle(title);}
+  if(b.containsKey("category"))e.setCategory(b.get("category"));if(b.containsKey("startsAt"))e.setStartsAt(Instant.parse(b.get("startsAt")));
+  if(b.containsKey("notes"))e.setNotes(b.get("notes"));return events.save(e);
  }
  @DeleteMapping("/events/{id}") public void deleteEvent(@PathVariable Long id){events.deleteById(id);}
 
