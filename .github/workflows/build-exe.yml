@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "frontend/package.json"
+      - "frontend/src/**"
       - "frontend/electron/**"
       - ".github/workflows/build-exe.yml"
 
@@ -23,6 +24,12 @@ jobs:
       - name: Install dependencies
         working-directory: frontend
         run: npm install
+      - name: Validate frontend and Electron code
+        working-directory: frontend
+        run: |
+          npm run build
+          node --check electron/main.cjs
+          node --check electron/preload.cjs
       - name: Build Windows installer
         working-directory: frontend
         run: npm run desktop:build
