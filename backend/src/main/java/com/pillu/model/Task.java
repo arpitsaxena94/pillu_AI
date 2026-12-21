@@ -9,7 +9,7 @@ public class Task {
  private String title;
  private LocalDate dueDate;
  private boolean completed = false;
- private boolean notified = false;
+ @Column(nullable=false, columnDefinition="boolean default false") private boolean notified = false;
  public Long getId(){return id;} public String getTitle(){return title;}
  public void setTitle(String v){title=v;} public LocalDate getDueDate(){return dueDate;}
  public void setDueDate(LocalDate v){dueDate=v;} public boolean isCompleted(){return completed;}
