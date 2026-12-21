@@ -1,17 +1,35 @@
-const { app, BrowserWindow, shell, ipcMain, Notification, Tray, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, shell, ipcMain, Notification, Tray, Menu, nativeImage, safeStorage } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
 
 const APP_URL = 'https://pillu-ai.onrender.com/';
+const API_URL = APP_URL.replace(/\/$/, '');
+const isBackgroundMode = process.argv.includes('--background');
 let mainWindow = null;
 let tray = null;
 let quitting = false;
+let workerTimer = null;
+let workerBusy = false;
+let authToken = null;
+let authExpiry = 0;
 
 app.setAppUserModelId('com.pilluai.desktop');
 
+function configPath() { return path.join(app.getPath('userData'), 'pillu-desktop-config.json'); }
+function statePath() { return path.join(app.getPath('userData'), 'pillu-background-state.json'); }
+function readJson(file, fallback = {}) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
+}
+function writeJson(file, value) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(value, null, 2), { mode: 0o600 });
+}
+function readConfig() { return readJson(configPath(), {}); }
+function saveConfig(value) { writeJson(configPath(), value); }
+
 function showWindow() {
-  if (!mainWindow || mainWindow.isDestroyed()) {
-    createWindow();
-    return;
-  }
+  if (!mainWindow || mainWindow.isDestroyed()) { createWindow(); return; }
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
@@ -22,34 +40,27 @@ function createTray() {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 192 192"><rect width="192" height="192" rx="42" fill="#163b75"/><path d="M44 78 31 31l48 25q17-7 34 0l48-25-13 47q12 17 5 39-12 40-61 40T31 117q-6-22 13-39Z" fill="#f3c96f"/><circle cx="68" cy="103" r="8" fill="#17315a"/><circle cx="124" cy="103" r="8" fill="#17315a"/><path d="M83 124q13 13 26 0" fill="none" stroke="#17315a" stroke-width="7" stroke-linecap="round"/></svg>';
   const icon = nativeImage.createFromDataURL('data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64'));
   tray = new Tray(icon);
-  tray.setToolTip('Pillu AI — notifications active');
+  tray.setToolTip('Pillu AI — background alerts enabled');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open Pillu AI', click: showWindow },
     { type: 'separator' },
-    { label: 'Quit Pillu AI', click: () => { quitting = true; app.quit(); } }
+    { label: 'Close Pillu window (alerts continue)', click: () => mainWindow?.hide() },
+    { label: 'Quit Pillu window', click: () => { quitting = true; app.quit(); } }
   ]));
   tray.on('double-click', showWindow);
 }
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1440,
-    height: 920,
-    minWidth: 900,
-    minHeight: 650,
-    show: false,
-    title: 'Pillu AI',
-    autoHideMenuBar: true,
+    width: 1440, height: 920, minWidth: 900, minHeight: 650,
+    show: false, title: 'Pillu AI', autoHideMenuBar: true,
     backgroundColor: '#f7f8fc',
     webPreferences: {
-      preload: require('path').join(__dirname, 'preload.cjs'),
-      nodeIntegration: false,
-      contextIsolation: true,
-      sandbox: true,
+      preload: path.join(__dirname, 'preload.cjs'),
+      nodeIntegration: false, contextIsolation: true, sandbox: true,
       backgroundThrottling: false
     }
   });
-
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.on('close', (event) => {
     if (!quitting && process.platform === 'win32') {
@@ -64,27 +75,234 @@ function createWindow() {
   mainWindow.loadURL(APP_URL);
 }
 
-ipcMain.handle('pillu:notifications-supported', () => Notification.isSupported());
-ipcMain.handle('pillu:show-notification', (_event, payload = {}) => {
-  if (!Notification.isSupported()) throw new Error('Windows notifications are not supported on this system.');
-  const notification = new Notification({
-    title: String(payload.title || 'Pillu AI').slice(0, 120),
-    body: String(payload.body || '').slice(0, 500),
-    silent: false
-  });
+function showNativeNotification(title, body) {
+  if (!Notification.isSupported()) throw new Error('Windows notifications are not supported.');
+  const notification = new Notification({ title: String(title || 'Pillu AI').slice(0, 120), body: String(body || '').slice(0, 500), silent: true });
   notification.on('click', showWindow);
   notification.show();
+}
+
+function runWindowsAudio(preferences, message) {
+  const soundOn = preferences.soundOn !== false;
+  const voiceOn = preferences.voiceOn !== false;
+  if (!soundOn && !voiceOn) return;
+  const ringtonePath = preferences.ringtonePath && fs.existsSync(preferences.ringtonePath) ? preferences.ringtonePath : '';
+  const soundScript = soundOn
+    ? (ringtonePath
+      ? "$p=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + Buffer.from(ringtonePath).toString('base64') + "')); try { (New-Object System.Media.SoundPlayer($p)).Play() } catch { [System.Media.SystemSounds]::Asterisk.Play() }"
+      : "[System.Media.SystemSounds]::Asterisk.Play()")
+    : '';
+  const text64 = Buffer.from(String(message || 'Pillu AI reminder')).toString('base64');
+  const gender = preferences.voiceStyle === 'anime-boy' ? 'Male' : 'Female';
+  const voiceScript = voiceOn
+    ? "$t=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + text64 + "')); Add-Type -AssemblyName System.Speech; $s=New-Object System.Speech.Synthesis.SpeechSynthesizer; $v=$s.GetInstalledVoices() | Where-Object {$_.VoiceInfo.Gender.ToString() -eq '" + gender + "'} | Select-Object -First 1; if($v){$s.SelectVoice($v.VoiceInfo.Name)}; $s.Rate=" + (gender === 'Female' ? '1' : '-1') + "; $s.Speak($t); $s.Dispose()"
+    : '';
+  const script = [soundScript, voiceScript].filter(Boolean).join('; ');
+  if (!script) return;
+  const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', script], { windowsHide: true, detached: true, stdio: 'ignore' });
+  child.unref();
+}
+
+async function loginForWorker(credentials) {
+  const response = await fetch(API_URL + '/api/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(credentials), signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) throw new Error('Pillu login failed (HTTP ' + response.status + ').');
+  const data = await response.json();
+  authToken = data.token;
+  authExpiry = Date.now() + Math.max(60, Number(data.expiresIn || 43200) - 120) * 1000;
+  return authToken;
+}
+
+async function apiForWorker(endpoint, credentials) {
+  if (!authToken || Date.now() >= authExpiry) await loginForWorker(credentials);
+  let response = await fetch(API_URL + endpoint, {
+    headers: { Authorization: 'Bearer ' + authToken },
+    signal: AbortSignal.timeout(12000)
+  });
+  if (response.status === 401) {
+    await loginForWorker(credentials);
+    response = await fetch(API_URL + endpoint, {
+      headers: { Authorization: 'Bearer ' + authToken },
+      signal: AbortSignal.timeout(12000)
+    });
+  }
+  if (!response.ok) throw new Error(endpoint + ' returned HTTP ' + response.status);
+  return response.status === 204 ? null : response.json();
+}
+
+function isDue(value) {
+  const d = value ? new Date(value) : null;
+  return d && !Number.isNaN(d.getTime()) && d.getTime() <= Date.now();
+}
+
+function taskDueAt(date) {
+  if (!date) return null;
+  const d = new Date(String(date).slice(0, 10) + 'T09:00:00');
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+async function processDueItems(config, credentials) {
+  const [reminders, tasks, events, notes] = await Promise.all([
+    apiForWorker('/api/reminders', credentials),
+    apiForWorker('/api/tasks', credentials),
+    apiForWorker('/api/events', credentials),
+    apiForWorker('/api/notes', credentials)
+  ]);
+  const state = readJson(statePath(), { fired: {} });
+  if (!state.fired || typeof state.fired !== 'object') state.fired = {};
+  const fired = state.fired;
+  const now = Date.now();
+  const staleCutoff = now - 24 * 60 * 60 * 1000;
+
+  async function fire(key, title, body, voice) {
+    if (fired[key]) return false;
+    fired[key] = new Date().toISOString();
+    const keys = Object.keys(fired);
+    if (keys.length > 1000) for (const old of keys.slice(0, keys.length - 1000)) delete fired[old];
+    writeJson(statePath(), state);
+    showNativeNotification(title, body);
+    if (!config.bluetoothOnly || config.bluetoothConnected) runWindowsAudio(config, voice || body || title);
+    return true;
+  }
+
+  for (const reminder of reminders || []) {
+    if (reminder.enabled === false || reminder.completed || !isDue(reminder.remindAt)) continue;
+    const when = new Date(reminder.remindAt).getTime();
+    const key = 'reminder:' + reminder.id + ':' + when;
+    if (await fire(key, 'Pillu Reminder 🔔', reminder.title, reminder.voiceMessage || reminder.title)) {
+      const repeat = String(reminder.repeatType || 'NONE').toUpperCase();
+      if (['FIVE_MINUTES', 'HOURLY', 'DAILY', 'WEEKLY'].includes(repeat)) {
+        const interval = repeat === 'FIVE_MINUTES' ? 300000 : repeat === 'HOURLY' ? 3600000 : repeat === 'DAILY' ? 86400000 : 604800000;
+        let next = when + interval;
+        while (next <= Date.now()) next += interval;
+        await fetch(API_URL + '/api/reminders/' + reminder.id, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + authToken },
+          body: JSON.stringify({ title: reminder.title, remindAt: new Date(next).toISOString(), repeatType: repeat, voiceMessage: reminder.voiceMessage || '', linkedType: reminder.linkedType || '', linkedId: reminder.linkedId == null ? '' : String(reminder.linkedId) }),
+          signal: AbortSignal.timeout(12000)
+        });
+      } else {
+        await fetch(API_URL + '/api/reminders/' + reminder.id + '/complete', {
+          method: 'PATCH', headers: { Authorization: 'Bearer ' + authToken }, signal: AbortSignal.timeout(12000)
+        });
+      }
+    }
+  }
+
+  for (const task of tasks || []) {
+    if (task.completed || !task.dueDate) continue;
+    const due = taskDueAt(task.dueDate);
+    if (!due || due.getTime() > now || due.getTime() < staleCutoff) continue;
+    await fire('task:' + task.id + ':' + task.dueDate, 'Pillu Task due ✅', task.title, 'Task reminder: ' + task.title);
+  }
+  for (const event of events || []) {
+    if (!event.startsAt || !isDue(event.startsAt)) continue;
+    const due = new Date(event.startsAt).getTime();
+    if (due < staleCutoff) continue;
+    await fire('event:' + event.id + ':' + due, 'Pillu Calendar event 📅', event.title, 'Calendar event: ' + event.title);
+  }
+  for (const note of notes || []) {
+    if (!note.reminderAt || !isDue(note.reminderAt)) continue;
+    const due = new Date(note.reminderAt).getTime();
+    if (due < staleCutoff) continue;
+    await fire('note:' + note.id + ':' + due, 'Pillu Note reminder 📝', note.title || 'Your note', 'Note reminder: ' + (note.title || note.content || 'Your note'));
+  }
+}
+
+async function startBackgroundWorker() {
+  if (process.platform !== 'win32') { app.quit(); return; }
+  if (!safeStorage.isEncryptionAvailable()) { app.quit(); return; }
+  let config = readConfig();
+  if (!config.encryptedCredentials) { app.quit(); return; }
+  let credentials;
+  try {
+    credentials = JSON.parse(safeStorage.decryptString(Buffer.from(config.encryptedCredentials, 'base64')));
+  } catch { app.quit(); return; }
+  if (!credentials?.username || !credentials?.password) { app.quit(); return; }
+  const tick = async () => {
+    if (workerBusy) return;
+    workerBusy = true;
+    try {
+      config = readConfig();
+      if (!config.encryptedCredentials || config.backgroundEnabled === false) { app.quit(); return; }
+      await processDueItems(config, credentials);
+    } catch (error) {
+      console.warn('Pillu background alert check failed:', error.message || error);
+    } finally { workerBusy = false; }
+  };
+  await tick();
+  workerTimer = setInterval(tick, 15000);
+  app.on('before-quit', () => { if (workerTimer) clearInterval(workerTimer); });
+}
+
+ipcMain.handle('pillu:notifications-supported', () => Notification.isSupported());
+ipcMain.handle('pillu:show-notification', (_event, payload = {}) => {
+  showNativeNotification(payload.title || 'Pillu AI', payload.body || '');
   return true;
 });
 ipcMain.on('pillu:show-window', showWindow);
+ipcMain.handle('pillu:save-account', (_event, payload = {}) => {
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows secure credential storage unavailable.');
+  const config = readConfig();
+  config.encryptedCredentials = safeStorage.encryptString(JSON.stringify({ username: String(payload.username || ''), password: String(payload.password || '') })).toString('base64');
+  config.backgroundEnabled = true;
+  saveConfig(config);
+  if (process.platform === 'win32' && app.isPackaged) app.setLoginItemSettings({ openAtLogin: true, openAsHidden: true, args: ['--background'] });
+  return { saved: true, startupEnabled: true };
+});
+ipcMain.handle('pillu:clear-account', () => {
+  const config = readConfig();
+  delete config.encryptedCredentials;
+  config.backgroundEnabled = false;
+  saveConfig(config);
+  if (process.platform === 'win32' && app.isPackaged) app.setLoginItemSettings({ openAtLogin: false });
+  return true;
+});
+ipcMain.handle('pillu:save-preferences', (_event, preferences = {}) => {
+  const config = readConfig();
+  for (const key of ['soundOn', 'voiceOn', 'voiceStyle', 'bluetoothOnly', 'bluetoothConnected', 'ringtone']) {
+    if (preferences[key] !== undefined) config[key] = preferences[key];
+  }
+  saveConfig(config);
+  return true;
+});
+ipcMain.handle('pillu:save-ringtone', (_event, payload = {}) => {
+  const raw = String(payload.base64 || '');
+  if (!raw || raw.length > 14 * 1024 * 1024) throw new Error('Ringtone file missing or too large (max 10 MB).');
+  const ext = path.extname(String(payload.name || 'ringtone.wav')).toLowerCase();
+  const allowed = ['.wav', '.mp3', '.wma'];
+  if (!allowed.includes(ext)) throw new Error('Use WAV, MP3 or WMA ringtone for Windows background alerts.');
+  const target = path.join(app.getPath('userData'), 'pillu-custom-ringtone' + ext);
+  fs.writeFileSync(target, Buffer.from(raw, 'base64'));
+  const config = readConfig();
+  config.ringtonePath = target;
+  config.ringtone = 'custom';
+  saveConfig(config);
+  return { saved: true, name: path.basename(target) };
+});
+ipcMain.handle('pillu:enable-background', () => {
+  const config = readConfig();
+  if (!config.encryptedCredentials) throw new Error('Pehle Pillu AI mein login karein.');
+  config.backgroundEnabled = true;
+  saveConfig(config);
+  if (process.platform === 'win32' && app.isPackaged) app.setLoginItemSettings({ openAtLogin: true, openAsHidden: true, args: ['--background'] });
+  return { enabled: true, startsWithWindows: true };
+});
+ipcMain.handle('pillu:disable-background', () => {
+  const config = readConfig();
+  config.backgroundEnabled = false;
+  saveConfig(config);
+  if (process.platform === 'win32' && app.isPackaged) app.setLoginItemSettings({ openAtLogin: false });
+  return { enabled: false };
+});
 
 app.whenReady().then(() => {
+  if (isBackgroundMode) { startBackgroundWorker(); return; }
   createTray();
   createWindow();
   app.on('activate', showWindow);
 });
-
 app.on('before-quit', () => { quitting = true; });
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin' && (process.platform !== 'win32' || quitting)) app.quit();
-});
+app.on('window-all-closed', () => { if (process.platform !== 'darwin' && (process.platform !== 'win32' || quitting)) app.quit(); });
