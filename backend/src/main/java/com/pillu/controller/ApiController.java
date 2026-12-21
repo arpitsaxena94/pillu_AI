@@ -12,8 +12,8 @@ import java.util.*;
 @RestController @RequestMapping("/api")
 public class ApiController {
  private final ReminderRepository reminders; private final TaskRepository tasks;
- private final ChatRepository chats; private final CalendarEventRepository events; private final AiMemoryRepository memories; private final PushSubscriptionRepository pushSubscriptions; private final AiService ai; private final WebPushService webPush;
- public ApiController(ReminderRepository r,TaskRepository t,ChatRepository c,CalendarEventRepository e,AiMemoryRepository m,PushSubscriptionRepository ps,AiService a,WebPushService wp){reminders=r;tasks=t;chats=c;events=e;memories=m;pushSubscriptions=ps;ai=a;webPush=wp;}
+ private final ChatRepository chats; private final CalendarEventRepository events; private final AiMemoryRepository memories; private final PlannerNoteRepository plannerNotes; private final PushSubscriptionRepository pushSubscriptions; private final AiService ai; private final WebPushService webPush;
+ public ApiController(ReminderRepository r,TaskRepository t,ChatRepository c,CalendarEventRepository e,AiMemoryRepository m,PlannerNoteRepository pn,PushSubscriptionRepository ps,AiService a,WebPushService wp){reminders=r;tasks=t;chats=c;events=e;memories=m;plannerNotes=pn;pushSubscriptions=ps;ai=a;webPush=wp;}
  @GetMapping("/health") public Map<String,String> health(){return Map.of("status","ok","app","Pillu AI");}
  @GetMapping("/reminders") public List<Reminder> reminders(){return reminders.findAllByOrderByRemindAtAsc();}
  @PostMapping("/reminders") @ResponseStatus(HttpStatus.CREATED) public Reminder addReminder(@RequestBody Map<String,String>b){
@@ -51,6 +51,18 @@ public class ApiController {
  }
  @DeleteMapping("/events/{id}") public void deleteEvent(@PathVariable Long id){events.deleteById(id);}
 
+ @GetMapping("/notes") public List<PlannerNote> plannerNotes(){return plannerNotes.findAllByOrderByUpdatedAtDesc();}
+ @PostMapping("/notes") @ResponseStatus(HttpStatus.CREATED) public PlannerNote addPlannerNote(@RequestBody Map<String,String>b){
+  String title=b.getOrDefault("title","").trim();String content=b.getOrDefault("content","").trim();
+  if(title.isEmpty()&&content.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Note title or content required");
+  PlannerNote n=new PlannerNote();n.setTitle(title.isEmpty()?"Untitled note":title);n.setContent(content);n.setLinkedType(b.getOrDefault("linkedType",""));n.setLinkedId(b.get("linkedId"));return plannerNotes.save(n);
+ }
+ @PutMapping("/notes/{id}") public PlannerNote updatePlannerNote(@PathVariable Long id,@RequestBody Map<String,String>b){
+  PlannerNote n=plannerNotes.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Note not found"));
+  if(b.containsKey("title"))n.setTitle(b.get("title"));if(b.containsKey("content"))n.setContent(b.get("content"));
+  if(b.containsKey("linkedType"))n.setLinkedType(b.get("linkedType"));if(b.containsKey("linkedId"))n.setLinkedId(b.get("linkedId"));return plannerNotes.save(n);
+ }
+ @DeleteMapping("/notes/{id}") public void deletePlannerNote(@PathVariable Long id){plannerNotes.deleteById(id);}
  @GetMapping("/memories") public List<AiMemory> memories(){return memories.findTop30ByOrderByCreatedAtDesc();}
  @PostMapping("/memories") @ResponseStatus(HttpStatus.CREATED) public AiMemory addMemory(@RequestBody Map<String,String>b){
   String content=b.getOrDefault("content","").trim();if(content.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Memory content required");
