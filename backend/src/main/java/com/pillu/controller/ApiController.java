@@ -18,7 +18,7 @@ public class ApiController {
  @GetMapping("/reminders") public List<Reminder> reminders(){return reminders.findAllByOrderByRemindAtAsc();}
  @PostMapping("/reminders") @ResponseStatus(HttpStatus.CREATED) public Reminder addReminder(@RequestBody Map<String,String>b){
   String title=b.getOrDefault("title","").trim(); if(title.isEmpty()||b.get("remindAt")==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Title and remindAt required");
-  Reminder r=new Reminder();r.setTitle(title);r.setRemindAt(Instant.parse(b.get("remindAt")));r.setRepeatType(b.getOrDefault("repeatType","NONE"));r.setVoiceMessage(b.getOrDefault("voiceMessage",""));return reminders.save(r);
+  Reminder r=new Reminder();r.setTitle(title);r.setRemindAt(Instant.parse(b.get("remindAt")));r.setRepeatType(b.getOrDefault("repeatType","NONE"));r.setVoiceMessage(b.getOrDefault("voiceMessage",""));r.setLinkedType(b.getOrDefault("linkedType",""));if(b.get("linkedId")!=null&&!b.get("linkedId").isBlank())r.setLinkedId(Long.parseLong(b.get("linkedId")));return reminders.save(r);
  }
  @PutMapping("/reminders/{id}") public Reminder updateReminder(@PathVariable Long id,@RequestBody Map<String,String>b){
   Reminder r=reminders.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Reminder not found"));
@@ -27,6 +27,8 @@ public class ApiController {
   if(b.containsKey("remindAt"))r.setRemindAt(Instant.parse(b.get("remindAt")));
   if(b.containsKey("repeatType"))r.setRepeatType(b.get("repeatType"));
   if(b.containsKey("voiceMessage"))r.setVoiceMessage(b.get("voiceMessage"));
+  if(b.containsKey("linkedType"))r.setLinkedType(b.get("linkedType"));
+  if(b.containsKey("linkedId"))r.setLinkedId(b.get("linkedId")==null||b.get("linkedId").isBlank()?null:Long.parseLong(b.get("linkedId")));
   if(b.containsKey("enabled")){
    boolean enabled=Boolean.parseBoolean(b.get("enabled"));
    r.setEnabled(enabled);
