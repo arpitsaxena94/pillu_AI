@@ -89,7 +89,7 @@ function runWindowsAudio(preferences, message) {
   const ringtonePath = preferences.ringtonePath && fs.existsSync(preferences.ringtonePath) ? preferences.ringtonePath : '';
   const soundScript = soundOn
     ? (ringtonePath
-      ? "$p=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + Buffer.from(ringtonePath).toString('base64') + "')); try { (New-Object System.Media.SoundPlayer($p)).Play() } catch { [System.Media.SystemSounds]::Asterisk.Play() }"
+      ? "$p=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + Buffer.from(ringtonePath).toString('base64') + "')); try { Add-Type -AssemblyName PresentationCore; $m=New-Object System.Windows.Media.MediaPlayer; $m.Open([Uri]::new($p)); Start-Sleep -Milliseconds 500; $m.Play(); Start-Sleep -Seconds 12; $m.Close() } catch { [System.Media.SystemSounds]::Asterisk.Play() }"
       : "[System.Media.SystemSounds]::Asterisk.Play()")
     : '';
   const text64 = Buffer.from(String(message || 'Pillu AI reminder')).toString('base64');
@@ -168,25 +168,40 @@ async function processDueItems(config, credentials) {
   }
 
   for (const reminder of reminders || []) {
-    if (reminder.enabled === false || reminder.completed || !isDue(reminder.remindAt)) continue;
-    const when = new Date(reminder.remindAt).getTime();
+    if (reminder.enabled === false || reminder.completed) continue;
+    // The server's mobile-push scheduler may already have advanced a repeating reminder.
+    // lastTriggeredAt preserves that occurrence so the Windows helper can still announce it.
+    const triggerValue = reminder.lastTriggeredAt || reminder.remindAt;
+    if (!isDue(triggerValue)) continue;
+    const when = new Date(triggerValue).getTime();
+    const serverAlreadyAdvanced = Boolean(reminder.lastTriggeredAt && reminder.remindAt && new Date(reminder.remindAt).getTime() > when);
     const key = 'reminder:' + reminder.id + ':' + when;
     if (await fire(key, 'Pillu Reminder 🔔', reminder.title, reminder.voiceMessage || reminder.title)) {
       const repeat = String(reminder.repeatType || 'NONE').toUpperCase();
-      if (['FIVE_MINUTES', 'HOURLY', 'DAILY', 'WEEKLY'].includes(repeat)) {
-        const interval = repeat === 'FIVE_MINUTES' ? 300000 : repeat === 'HOURLY' ? 3600000 : repeat === 'DAILY' ? 86400000 : 604800000;
-        let next = when + interval;
-        while (next <= Date.now()) next += interval;
-        await fetch(API_URL + '/api/reminders/' + reminder.id, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + authToken },
-          body: JSON.stringify({ title: reminder.title, remindAt: new Date(next).toISOString(), repeatType: repeat, voiceMessage: reminder.voiceMessage || '', linkedType: reminder.linkedType || '', linkedId: reminder.linkedId == null ? '' : String(reminder.linkedId) }),
-          signal: AbortSignal.timeout(12000)
-        });
-      } else {
-        await fetch(API_URL + '/api/reminders/' + reminder.id + '/complete', {
-          method: 'PATCH', headers: { Authorization: 'Bearer ' + authToken }, signal: AbortSignal.timeout(12000)
-        });
+      try {
+        if (['FIVE_MINUTES', 'HOURLY', 'DAILY', 'WEEKLY'].includes(repeat)) {
+          if (!serverAlreadyAdvanced) {
+            const interval = repeat === 'FIVE_MINUTES' ? 300000 : repeat === 'HOURLY' ? 3600000 : repeat === 'DAILY' ? 86400000 : 604800000;
+            let next = when + interval;
+            while (next <= Date.now()) next += interval;
+            const response = await fetch(API_URL + '/api/reminders/' + reminder.id, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + authToken },
+              body: JSON.stringify({ title: reminder.title, remindAt: new Date(next).toISOString(), repeatType: repeat, voiceMessage: reminder.voiceMessage || '', linkedType: reminder.linkedType || '', linkedId: reminder.linkedId == null ? '' : String(reminder.linkedId) }),
+              signal: AbortSignal.timeout(12000)
+            });
+            if (!response.ok) throw new Error('Could not reschedule reminder (HTTP ' + response.status + ')');
+          }
+        } else {
+          const response = await fetch(API_URL + '/api/reminders/' + reminder.id + '/complete', {
+            method: 'PATCH', headers: { Authorization: 'Bearer ' + authToken }, signal: AbortSignal.timeout(12000)
+          });
+          if (!response.ok) throw new Error('Could not complete reminder (HTTP ' + response.status + ')');
+        }
+      } catch (error) {
+        delete fired[key];
+        writeJson(statePath(), state);
+        throw error;
       }
     }
   }
