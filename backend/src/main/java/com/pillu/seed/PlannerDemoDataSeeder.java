@@ -13,6 +13,8 @@ import org.springframework.stereotype.Component;
 
 import java.time.*;
 import java.util.List;
+import java.util.Set;
+import java.util.HashSet;
 
 /**
  * Adds a one-time, idempotent starter dataset to the single-user planner.
@@ -119,6 +121,23 @@ public class PlannerDemoDataSeeder implements CommandLineRunner {
                 event.setNotes(festival.description() + " 2027 starter calendar entry. Dates for lunar/religious observances may vary by region; verify locally.");
                 events.save(event);
             }
+        }
+
+        // One clearly-labelled daily demo festival on every 2027 date.
+        // These are intentionally separate from the named real-world festivals.
+        Set<LocalDate> demoDates = new HashSet<>();
+        for (CalendarEvent e : events.findAll()) {
+            if ("Daily Festival · Demo".equalsIgnoreCase(e.getCategory()) && e.getStartsAt() != null)
+                demoDates.add(e.getStartsAt().atZone(APP_ZONE).toLocalDate());
+        }
+        for (LocalDate day = LocalDate.of(2027, 1, 1); !day.isAfter(LocalDate.of(2027, 12, 31)); day = day.plusDays(1)) {
+            if (demoDates.contains(day)) continue;
+            CalendarEvent event = new CalendarEvent();
+            event.setTitle("Daily Festival Demo · " + day.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy", java.util.Locale.ENGLISH)));
+            event.setCategory("Daily Festival · Demo");
+            event.setStartsAt(day.atTime(9, 0).atZone(APP_ZONE).toInstant());
+            event.setNotes("Daily demo calendar observance. This is a sample entry, not an official festival or public holiday.");
+            events.save(event);
         }
     }
 
