@@ -151,11 +151,14 @@ export default function App(){
  }
  async function testNotification(){
   if(!('Notification'in window)){N('Is browser mein desktop notifications supported nahi hain.');return;}
+  const text='Hello Arpit! Main Pillu hoon. Ye tumhara Windows desktop notification test hai.';
+  // Start speech synchronously from the button click, before async permission/service-worker waits.
+  if(voiceOn)say(text);
+  else N('Voice disabled hai — Pillu voice announcements checkbox enable karein.');
   let permission=Notification.permission;
   if(permission!=='granted')permission=await Notification.requestPermission();
   NP(permission);
   if(permission!=='granted'){N('Desktop notification permission allow nahi hui.');return;}
-  const text='Hello Arpit! Main Pillu hoon. Ye tumhara Windows desktop notification test hai.';
   try{
    if('serviceWorker'in navigator){
     const reg=await navigator.serviceWorker.ready;
@@ -288,7 +291,6 @@ export default function App(){
    if(ringtoneUrl){const a=new Audio(ringtoneUrl);a.play().catch(()=>N('Sound play karne ke liye page par interaction karein.'));}
    else if(ringtone==='chime'){try{const C=window.AudioContext||window.webkitAudioContext;if(C){const c=new C(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.value=.08;o.start();o.stop(c.currentTime+.22);}}catch{}}
   }
-  if(voiceOn)say(msg);
   await testNotification();
  }
  async function chooseNativeRingtone(){if(!Capacitor.isNativePlatform()){N('Android app mein is button se device audio file select karein.');return;}try{const result=await NativePillu.pickRingtone();NRU(result.uri);NRN(result.name||'Custom ringtone');N('Android custom ringtone selected.');}catch(e){N('Ringtone select nahi hua: '+e.message);}}
