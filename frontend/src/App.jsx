@@ -335,7 +335,7 @@ export default function App(){
  const calendarMonthKey=month.getFullYear()+'-'+pad(month.getMonth()+1);
  const calendarMonthEvents=sortedEvents.filter(x=>{const d=new Date(x.startsAt);return d.getFullYear()===month.getFullYear()&&d.getMonth()===month.getMonth();});
  const sortedReminders=sortItems(reminders,listSort.reminders,'remindAt');
- const homeUpcomingReminders=[...sortedReminders.filter(r=>r.title==='Pillu 5-minute check-in'&&!r.completed&&r.enabled!==false),...sortedReminders.filter(r=>r.title!=='Pillu 5-minute check-in'&&!r.completed&&r.enabled!==false)].slice(0,5);
+ const homeUpcomingReminders=sortedReminders.filter(r=>!r.completed&&r.enabled!==false).slice(0,5);
  const noteDate=n=>{if(n.linkedType==='event'){const x=events.find(v=>String(v.id)===String(n.linkedId));if(x)return dateKey(x.startsAt);}if(n.linkedType==='task'){const x=tasks.find(v=>String(v.id)===String(n.linkedId));if(x)return dateKey(x.dueDate||x.createdAt);}return dateKey(n.createdAt)||'9999-12-31';};
  const sortedNotes=sortItems(plannerNotes,listSort.notes,'createdAt');
  const pageItems=(items,key)=>{const page=cardPages[key]||1;return items.slice((page-1)*6,page*6);};
