@@ -56,7 +56,7 @@ function createTray() {
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1440, height: 920, minWidth: 900, minHeight: 650,
-    show: false, title: 'Pillu AI', autoHideMenuBar: true,
+    show: true, title: 'Pillu AI', autoHideMenuBar: true,
     backgroundColor: '#f7f8fc',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -64,20 +64,23 @@ function createWindow() {
       backgroundThrottling: false
     }
   });
-  mainWindow.once('ready-to-show', () => mainWindow.show());
-  mainWindow.on('close', (event) => {
-    if (!quitting && process.platform === 'win32') {
-      event.preventDefault();
-      mainWindow.hide();
-    }
+  // Show a usable window immediately; never leave the app invisible while Render wakes up.
+  mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    if (!isMainFrame || errorCode === -3 || !mainWindow || mainWindow.isDestroyed()) return;
+    console.error('Pillu page load failed:', errorCode, errorDescription, validatedURL);
+    const retryUrl = APP_URL.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    const page = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pillu AI</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f7f8fc;color:#18345e;font:16px Segoe UI,Arial}.box{max-width:520px;padding:36px;text-align:center;background:white;border-radius:22px;box-shadow:0 12px 40px #18345e18}button{border:0;border-radius:12px;padding:13px 24px;background:#2456a6;color:white;font-weight:600;cursor:pointer}p{color:#66758d;line-height:1.6}</style></head><body><div class="box"><h1>Pillu AI</h1><p>Server se connection nahi ho pa raha. Internet check karein; Render server start hone mein thoda samay lag sakta hai.</p><button onclick="location.href=' + JSON.stringify(retryUrl) + '">Retry connection</button><p>Window open rahegi. Aap dobara Retry kar sakte hain.</p></div><script>setTimeout(()=>{location.href=' + JSON.stringify(retryUrl) + '},15000)</script></body></html>';
+    mainWindow.loadURL('data:text/html;charset=UTF-8,' + encodeURIComponent(page)).catch(err => console.error('Pillu recovery page failed:', err));
+    mainWindow.show();
   });
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://') || url.startsWith('http://')) shell.openExternal(url);
     return { action: 'deny' };
   });
-  mainWindow.loadURL(APP_URL);
+  mainWindow.on('closed', () => { mainWindow = null; });
+  mainWindow.loadURL(APP_URL).catch(error => console.error('Pillu window navigation failed:', error));
+  mainWindow.show();
 }
-
 function showNativeNotification(title, body) {
   if (!Notification.isSupported()) throw new Error('Windows notifications are not supported.');
   const notification = new Notification({ title: String(title || 'Pillu AI').slice(0, 120), body: String(body || '').slice(0, 500), silent: true });
