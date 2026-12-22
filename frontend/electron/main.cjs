@@ -431,10 +431,27 @@ ipcMain.handle('pillu:disable-background', () => {
 
 app.whenReady().then(() => {
   if (isBackgroundMode) { startBackgroundWorker(); return; }
-  createTray();
+  // Create the main window first. A tray/icon initialization error must never
+  // prevent the desktop app from opening.
   createWindow();
-  startBackgroundWorker();
+  try {
+    createTray();
+  } catch (error) {
+    console.error('Pillu tray initialization failed; continuing without tray:', error);
+  }
+  try {
+    startBackgroundWorker();
+  } catch (error) {
+    console.error('Pillu background worker startup failed; main window will remain open:', error);
+  }
   app.on('activate', showWindow);
+}).catch(error => {
+  console.error('Pillu desktop startup failed:', error);
+  try {
+    const { dialog } = require('electron');
+    dialog.showErrorBox('Pillu AI could not start', String(error?.stack || error));
+  } catch (_) {}
+  app.quit();
 });
 app.on('before-quit', () => { quitting = true; });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin' && (process.platform !== 'win32' || quitting)) app.quit(); });
