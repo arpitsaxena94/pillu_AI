@@ -86,7 +86,13 @@ export default function App(){
   const poll=async()=>{
    if(busy||!alive)return;busy=true;
    try{
-    const cursorKey='pillu-dreamoria-event-cursor';const afterId=Number(localStorage.getItem(cursorKey)||0);
+    const cursorKey='pillu-dreamoria-event-cursor';const savedCursor=localStorage.getItem(cursorKey);
+    if(savedCursor===null){
+     const latestResponse=await fetch(base+'/api/pillu-bridge/notifications/latest',{credentials:'omit',headers:{Accept:'application/json',Authorization:'Bearer '+dreamoriaBridgeToken}});
+     if(latestResponse.status===401)throw new Error('Dreamoria sign-in required.');if(!latestResponse.ok)throw new Error('Dreamoria notification cursor unavailable.');
+     const latest=await latestResponse.json();localStorage.setItem(cursorKey,String(Number(latest.latestId)||0));return;
+    }
+    const afterId=Number(savedCursor||0);
     const response=await fetch(base+'/api/pillu-bridge/notifications?afterId='+afterId,{credentials:'omit',headers:{Accept:'application/json',Authorization:'Bearer '+dreamoriaBridgeToken}});
     if(response.status===401){if(alive)N('Dreamoria bridge session expired. Sign in again in Pillu settings to keep character alerts active.');return;}
     if(!response.ok)throw new Error('Dreamoria alerts HTTP '+response.status);
