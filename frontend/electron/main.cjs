@@ -1,7 +1,23 @@
 const { app, BrowserWindow, shell, ipcMain, Notification, Tray, Menu, nativeImage, safeStorage } = require('electron');
 const fs = require('fs');
 const path = require('path');
+
 const { spawn } = require('child_process');
+
+function writeDiagnostic(label, detail) {
+  try {
+    const dir = app.getPath('userData');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, 'pillu-electron.log');
+    const value = detail instanceof Error ? (detail.stack || detail.message) : (typeof detail === 'string' ? detail : JSON.stringify(detail));
+    fs.appendFileSync(file, '[' + new Date().toISOString() + '] ' + label + ': ' + value + '\\r\\n');
+  } catch (_) {}
+}
+process.on('uncaughtException', (error) => {
+  writeDiagnostic('UNCAUGHT_EXCEPTION', error);
+  try { require('electron').dialog.showErrorBox('Pillu AI error', String(error?.stack || error)); } catch (_) {}
+});
+process.on('unhandledRejection', (reason) => writeDiagnostic('UNHANDLED_REJECTION', reason));
 
 const APP_URL = 'https://pillu-ai.onrender.com/';
 const API_URL = APP_URL.replace(/\/$/, '');
@@ -67,8 +83,17 @@ function createWindow() {
   // Use a normal Chrome-on-Windows user agent. Some CDN/security layers reject Electron's default UA.
   mainWindow.webContents.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36');
   mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
-    console.error('Pillu Chromium navigation diagnostic:', { errorCode, errorDescription, validatedURL, isMainFrame });
+    const info = { errorCode, errorDescription, validatedURL, isMainFrame };
+    console.error('Pillu Chromium navigation diagnostic:', info);
+    writeDiagnostic('DID_FAIL_LOAD', info);
   });
+  mainWindow.webContents.on('render-process-gone', (_event, details) => writeDiagnostic('RENDER_PROCESS_GONE', details));
+  mainWindow.webContents.on('console-message', (_event, details) => {
+    if (details.level >= 2) writeDiagnostic('RENDERER_CONSOLE', details);
+  });
+  mainWindow.webContents.on('did-finish-load', () => writeDiagnostic('DID_FINISH_LOAD', mainWindow.webContents.getURL()));
+  mainWindow.webContents.on('did-start-loading', () => writeDiagnostic('DID_START_LOADING', mainWindow.webContents.getURL()));
+  app.on('child-process-gone', (_event, details) => writeDiagnostic('CHILD_PROCESS_GONE', details));
   // Show a usable window immediately; never leave the app invisible while Render wakes up.
   mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
     if (!isMainFrame || errorCode === -3 || !mainWindow || mainWindow.isDestroyed()) return;
@@ -434,7 +459,10 @@ ipcMain.handle('pillu:disable-background', () => {
   return { enabled: false };
 });
 
+app.on('render-process-gone', (_event, webContents, details) => writeDiagnostic('APP_RENDER_PROCESS_GONE', details));
+app.on('child-process-gone', (_event, details) => writeDiagnostic('APP_CHILD_PROCESS_GONE', details));
 app.whenReady().then(() => {
+  writeDiagnostic('APP_READY', { isBackgroundMode, platform: process.platform, version: app.getVersion() });
   if (isBackgroundMode) { startBackgroundWorker(); return; }
   // Create the main window first. A tray/icon initialization error must never
   // prevent the desktop app from opening.
