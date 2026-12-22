@@ -235,7 +235,7 @@ async function loginDreamoriaForWorker(config) {
   let credentials;
   try { credentials = JSON.parse(safeStorage.decryptString(Buffer.from(config.encryptedDreamoriaCredentials, 'base64'))); }
   catch { throw new Error('Saved Dreamoria credentials could not be decrypted. Sign in again in Pillu.'); }
-  const base = String(credentials.baseUrl || config.dreamoriaBaseUrl || '').replace(/\\/+$/, '');
+  const base = String(credentials.baseUrl || config.dreamoriaBaseUrl || '').replace(/\/+$/, '');
   if (!base || !credentials.username || !credentials.password) return null;
   const response = await fetch(base + '/api/auth/login', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -258,7 +258,7 @@ async function processDreamoriaNotifications(config) {
     let credentials;
     try { credentials = JSON.parse(safeStorage.decryptString(Buffer.from(config.encryptedDreamoriaCredentials, 'base64'))); }
     catch { return; }
-    connection = { base: String(credentials.baseUrl || config.dreamoriaBaseUrl || '').replace(/\\/+$/, ''), token: dreamoriaBridgeToken };
+    connection = { base: String(credentials.baseUrl || config.dreamoriaBaseUrl || '').replace(/\/+$/, ''), token: dreamoriaBridgeToken };
   }
   if (!connection?.base || !connection.token) return;
   const headers = { Authorization: 'Bearer ' + connection.token, Accept: 'application/json' };
@@ -343,7 +343,7 @@ ipcMain.on('pillu:show-window', showWindow);
 ipcMain.handle('pillu:save-dreamoria-account', (_event, payload = {}) => {
   if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows secure credential storage unavailable.');
   const config = readConfig();
-  const account = { baseUrl: String(payload.baseUrl || '').replace(/\\/+$/, ''), username: String(payload.username || ''), password: String(payload.password || '') };
+  const account = { baseUrl: String(payload.baseUrl || '').replace(/\/+$/, ''), username: String(payload.username || ''), password: String(payload.password || '') };
   if (!account.baseUrl.startsWith('https://') || !account.username || !account.password) throw new Error('Dreamoria URL, username and password are required.');
   config.encryptedDreamoriaCredentials = safeStorage.encryptString(JSON.stringify(account)).toString('base64');
   config.dreamoriaBaseUrl = account.baseUrl;
@@ -355,7 +355,7 @@ ipcMain.handle('pillu:save-dreamoria-account', (_event, payload = {}) => {
 ipcMain.handle('pillu:save-dreamoria-preferences', (_event, payload = {}) => {
   const config = readConfig();
   if (payload.enabled !== undefined) config.dreamoriaAlertsEnabled = Boolean(payload.enabled);
-  if (payload.baseUrl) config.dreamoriaBaseUrl = String(payload.baseUrl).replace(/\\/+$/, '');
+  if (payload.baseUrl) config.dreamoriaBaseUrl = String(payload.baseUrl).replace(/\/+$/, '');
   if (payload.characterId !== undefined) config.dreamoriaCharacterId = String(payload.characterId || '');
   saveConfig(config);
   return { saved: true };
