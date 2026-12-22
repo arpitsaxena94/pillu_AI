@@ -334,7 +334,12 @@ async function startBackgroundWorker() {
   if (process.platform !== 'win32') { app.quit(); return; }
   if (!safeStorage.isEncryptionAvailable()) { if (isBackgroundMode) app.quit(); return; }
   let config = readConfig();
-  if (!config.encryptedCredentials) { if (isBackgroundMode) app.quit(); return; }
+  // The notification worker must never terminate the interactive desktop app.
+  // Only a dedicated --background process may quit when background alerts are disabled.
+  if (!config.encryptedCredentials || config.backgroundEnabled === false) {
+    if (isBackgroundMode) app.quit();
+    return;
+  }
   let credentials;
   try {
     credentials = JSON.parse(safeStorage.decryptString(Buffer.from(config.encryptedCredentials, 'base64')));
@@ -345,7 +350,13 @@ async function startBackgroundWorker() {
     workerBusy = true;
     try {
       config = readConfig();
-      if (!config.encryptedCredentials || config.backgroundEnabled === false) { app.quit(); return; }
+      if (!config.encryptedCredentials || config.backgroundEnabled === false) {
+        if (workerTimer) clearInterval(workerTimer);
+        workerTimer = null;
+        workerStarted = false;
+        if (isBackgroundMode) app.quit();
+        return;
+      }
       await processDueItems(config, credentials);
       await processDreamoriaNotifications(config);
     } catch (error) {
