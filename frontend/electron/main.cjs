@@ -14,6 +14,8 @@ let workerBusy = false;
 let workerStarted = false;
 let authToken = null;
 let authExpiry = 0;
+let dreamoriaBridgeToken = null;
+let dreamoriaBridgeExpiry = 0;
 
 app.setAppUserModelId('com.pilluai.desktop');
 
@@ -228,6 +230,72 @@ async function processDueItems(config, credentials) {
   }
 }
 
+async function loginDreamoriaForWorker(config) {
+  if (!config.encryptedDreamoriaCredentials || !safeStorage.isEncryptionAvailable()) return null;
+  let credentials;
+  try { credentials = JSON.parse(safeStorage.decryptString(Buffer.from(config.encryptedDreamoriaCredentials, 'base64'))); }
+  catch { throw new Error('Saved Dreamoria credentials could not be decrypted. Sign in again in Pillu.'); }
+  const base = String(credentials.baseUrl || config.dreamoriaBaseUrl || '').replace(/\\/+$/, '');
+  if (!base || !credentials.username || !credentials.password) return null;
+  const response = await fetch(base + '/api/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: credentials.username, password: credentials.password }),
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) throw new Error('Dreamoria sign-in failed (HTTP ' + response.status + ').');
+  const data = await response.json();
+  if (!data.bridgeToken) throw new Error('Dreamoria did not return a bridge token.');
+  dreamoriaBridgeToken = data.bridgeToken;
+  dreamoriaBridgeExpiry = Date.now() + 25 * 60 * 1000;
+  return { base, token: dreamoriaBridgeToken };
+}
+
+async function processDreamoriaNotifications(config) {
+  if (config.dreamoriaAlertsEnabled === false || !config.encryptedDreamoriaCredentials) return;
+  let connection = null;
+  if (!dreamoriaBridgeToken || Date.now() >= dreamoriaBridgeExpiry) connection = await loginDreamoriaForWorker(config);
+  else {
+    let credentials;
+    try { credentials = JSON.parse(safeStorage.decryptString(Buffer.from(config.encryptedDreamoriaCredentials, 'base64'))); }
+    catch { return; }
+    connection = { base: String(credentials.baseUrl || config.dreamoriaBaseUrl || '').replace(/\\/+$/, ''), token: dreamoriaBridgeToken };
+  }
+  if (!connection?.base || !connection.token) return;
+  const headers = { Authorization: 'Bearer ' + connection.token, Accept: 'application/json' };
+  const request = async (path) => {
+    let response = await fetch(connection.base + path, { headers, signal: AbortSignal.timeout(12000) });
+    if (response.status === 401) {
+      connection = await loginDreamoriaForWorker(config);
+      if (!connection) return null;
+      headers.Authorization = 'Bearer ' + connection.token;
+      response = await fetch(connection.base + path, { headers, signal: AbortSignal.timeout(12000) });
+    }
+    if (!response.ok) throw new Error('Dreamoria notifications returned HTTP ' + response.status + '.');
+    return response.json();
+  };
+  const state = readJson(statePath(), { fired: {} });
+  if (state.dreamoriaCursor == null) {
+    const latest = await request('/api/pillu-bridge/notifications/latest');
+    state.dreamoriaCursor = Number(latest?.latestId) || 0;
+    writeJson(statePath(), state);
+    return;
+  }
+  const events = await request('/api/pillu-bridge/notifications?afterId=' + Number(state.dreamoriaCursor || 0));
+  let cursor = Number(state.dreamoriaCursor || 0);
+  for (const event of Array.isArray(events) ? events : []) {
+    cursor = Math.max(cursor, Number(event.id) || 0);
+    if (config.dreamoriaCharacterId && String(event.characterId) !== String(config.dreamoriaCharacterId)) continue;
+    const name = String(event.characterName || 'Dreamoria character');
+    const body = String(event.body || 'A new story moment is waiting.').slice(0, 240);
+    showNativeNotification(name + ' · ' + String(event.title || 'Dreamoria update'), body);
+    if (!config.bluetoothOnly || config.bluetoothConnected) runWindowsAudio(config, name + ' says: ' + body);
+  }
+  if (cursor > Number(state.dreamoriaCursor || 0)) {
+    state.dreamoriaCursor = cursor;
+    writeJson(statePath(), state);
+  }
+}
+
 async function startBackgroundWorker() {
   if (workerStarted) return;
   if (process.platform !== 'win32') { app.quit(); return; }
@@ -246,6 +314,7 @@ async function startBackgroundWorker() {
       config = readConfig();
       if (!config.encryptedCredentials || config.backgroundEnabled === false) { app.quit(); return; }
       await processDueItems(config, credentials);
+      await processDreamoriaNotifications(config);
     } catch (error) {
       console.warn('Pillu background alert check failed:', error.message || error);
     } finally { workerBusy = false; }
@@ -271,6 +340,35 @@ ipcMain.handle('pillu:test-alert', (_event, payload = {}) => {
   return true;
 });
 ipcMain.on('pillu:show-window', showWindow);
+ipcMain.handle('pillu:save-dreamoria-account', (_event, payload = {}) => {
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows secure credential storage unavailable.');
+  const config = readConfig();
+  const account = { baseUrl: String(payload.baseUrl || '').replace(/\\/+$/, ''), username: String(payload.username || ''), password: String(payload.password || '') };
+  if (!account.baseUrl.startsWith('https://') || !account.username || !account.password) throw new Error('Dreamoria URL, username and password are required.');
+  config.encryptedDreamoriaCredentials = safeStorage.encryptString(JSON.stringify(account)).toString('base64');
+  config.dreamoriaBaseUrl = account.baseUrl;
+  if (config.dreamoriaAlertsEnabled === undefined) config.dreamoriaAlertsEnabled = true;
+  saveConfig(config);
+  startBackgroundWorker();
+  return { saved: true };
+});
+ipcMain.handle('pillu:save-dreamoria-preferences', (_event, payload = {}) => {
+  const config = readConfig();
+  if (payload.enabled !== undefined) config.dreamoriaAlertsEnabled = Boolean(payload.enabled);
+  if (payload.baseUrl) config.dreamoriaBaseUrl = String(payload.baseUrl).replace(/\\/+$/, '');
+  if (payload.characterId !== undefined) config.dreamoriaCharacterId = String(payload.characterId || '');
+  saveConfig(config);
+  return { saved: true };
+});
+ipcMain.handle('pillu:clear-dreamoria-account', () => {
+  const config = readConfig();
+  delete config.encryptedDreamoriaCredentials;
+  config.dreamoriaAlertsEnabled = false;
+  saveConfig(config);
+  dreamoriaBridgeToken = null;
+  dreamoriaBridgeExpiry = 0;
+  return true;
+});
 ipcMain.handle('pillu:save-account', (_event, payload = {}) => {
   if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows secure credential storage unavailable.');
   const config = readConfig();
