@@ -64,6 +64,11 @@ function createWindow() {
       backgroundThrottling: false
     }
   });
+  // Use a normal Chrome-on-Windows user agent. Some CDN/security layers reject Electron's default UA.
+  mainWindow.webContents.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36');
+  mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    console.error('Pillu Chromium navigation diagnostic:', { errorCode, errorDescription, validatedURL, isMainFrame });
+  });
   // Show a usable window immediately; never leave the app invisible while Render wakes up.
   mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
     if (!isMainFrame || errorCode === -3 || !mainWindow || mainWindow.isDestroyed()) return;
